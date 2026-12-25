@@ -24,7 +24,7 @@ namespace Umbra
         public bool Settings,FriendsPage;
         bool effectPanel;
         int sheet;
-        int PerSheet=>Group==0?8:Group==7?6:10;
+        int PerSheet=>Group==7?8:10;
         public int Group;
         public float Zoom {get;private set;}
         public bool CanPaint=>Visible&&WindowState!=FormWindowState.Minimized&&!IsDisposed;

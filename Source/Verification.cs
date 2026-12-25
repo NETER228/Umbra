@@ -55,7 +55,7 @@ namespace Umbra
             Assert(Options.Load().Looks[0].Icons,"icon opt in saved");
             using(var app=new Studio(cfg,null,true,1)){
                 var g=app.Gallery;app.EnsureImages();
-                g.SelectScene(29);g.TestClick("filter7");g.TestKey(Keys.PageDown);
+                g.SelectScene(Scene.Index("Ronin"));g.TestClick("filter7");g.TestClick("wall"+Scene.Index("Ronin"));
                 g.Snapshot(Path.Combine(folder,"New.png"));
                 g.TestClick("files");g.Snapshot(Path.Combine(folder,"Drop.png"));
                 foreach(string file in args.Skip(2)){
@@ -122,6 +122,9 @@ namespace Umbra
                 Assert(v1.Current==0&&v1.Active==0&&v1.Rate==2&&v1.Looks[0].Palette==1&&!v1.Looks[0].Mouse&&!v1.Looks[0].Icons&&v1.Looks[0].Favorite&&!v1.Looks[8].Icons&&!v1.Looks[10].Icons&&v1.Looks.All(l=>l.Stack==0),"Version 1 migration");
                 File.WriteAllText(Options.FileName,"Version=2\nActive=Horizon\nHorizon.Icons=1\nBloom.Icons=1\n");
                 Assert(Options.Load().Looks.All(l=>!l.Icons),"v2 icon defaults");
+                File.WriteAllText(Options.FileName,"Version=3\nCurrent=Vigil\nActive=Dove\nRelay.Favorite=1\nLattice.Favorite=1\nRonin.Palette=2\n");
+                var retired=Options.Load();
+                Assert(retired.Active<0&&retired.Current==0&&!retired.Looks.Any(l=>l.Favorite)&&retired.Looks[Scene.Index("Ronin")].Palette==2,"Removed scenes and retained palettes");
                 v1.Save();
                 Assert(Options.Load().Looks[0].Favorite&&Options.Load().Active==0,"Version 2 write");
                 File.WriteAllText(Options.FileName,"Current=X\nActive=Mistake\nRate=hello\nQuality=99\nHorizon.Palette=-1\n");

@@ -23,14 +23,14 @@ namespace Umbra
         public static readonly string[] Gestures={
             "Гравитация","Сияние","Зонт","Корм","Струны","Лепестки","Спутник","Кисть высот","Песок","Подсветка",
             "Складки","Блик","Столкновения","Волны","Витраж","Ускорение","Стоп-кадр","Планктон","Наведение","Погладить кота",
-            "Молния","Подсветка","Линза","Раскрытие","Распад","Сканер","Вихрь","Натяжение","Огни","Ветер","Цветение"
+            "Молния","Подсветка","Линза","Раскрытие","Вихрь","Огни","Ветер"
         };
         public static readonly string[] Effects={"Без эффекта","Северные искры","Дождь на стекле","Шлейф курсора","VHS-кассета","Светлячки","Призма","Снегопад","Метеорный поток","Объектив","Пиксель-арт"};
         public static readonly string[] Arrivals=new string[]{
             "Комета и световое эхо","Новое созвездие","Неоновая вывеска","Цветок кувшинки","Сияющая нить",
             "Бумажный журавлик","Спутник на орбите","Метка высоты","Воздушный шар","Зажигаются ячейки",
             "Лепесток из синего стекла","Вторая сфера","Радужный пузырь","Круги в бассейне","Витражная звезда",
-            "Дорожный указатель","Строка терминала","Глубинный огонёк","Метка на радаре","Окно на мониторе"}.Concat(Enumerable.Repeat("Окно связи",11)).ToArray();
+            "Дорожный указатель","Строка терминала","Глубинный огонёк","Метка на радаре","Окно на мониторе"}.Concat(Enumerable.Repeat("Окно связи",Gestures.Length-20)).ToArray();
         public static readonly Scene[] Library={
             new Scene("Horizon","Чёрная дыра",1,"Взмах мыши затягивает искры по спирали к световому кольцу.","Янтарь|Лёд|Пульсар",0xff9348,0x56b5ff,0xd66df9),
             new Scene("Borealis","Полярная ночь",2,"Ведите мышью по небу или оставляйте круги на воде.","Изумруд|Малина|Иней",0x34e6ba,0xfe648e,0x90adff),
@@ -56,13 +56,9 @@ namespace Umbra
             new Scene("Nimbus","Кучевые облака",2,"Проведите вдоль облаков. Свет заглянет за их кромку.","Серебро|Рассвет|Полюс",0xe6ecff,0xffb99e,0x80e2fb),
             new Scene("Quasar","Квазар",1,"Поднесите курсор к кольцу. Гравитация растянет свет в дуги.","Иней|Медь|Ультра",0x93caff,0xff9d59,0xae84ff),
             new Scene("Plume","Опал",3,"Разведите стеклянные лепестки движением мыши вверх и вниз.","Нефрит|Роза|Перламутр",0x73dad9,0xff959e,0xabacff),
-            new Scene("Dove","Белый шум",3,"Наведите на птицу. Перья рассыпаются на знаки и собираются снова.","Мел|Лазурь|Мёд",0xeeeeee,0x67caff,0xffb465),
-            new Scene("Relay","Позывной",6,"Двигайте мышь по вертикали, чтобы настроить частоту сканирования шлема.","Моно|Радар|Инфра",0xeeeeee,0x75ffc9,0xff584d),
             new Scene("Mercury","Жидкий металл",3,"Закручивайте хром движением мыши. Быстрый взмах оставляет вмятину.","Хром|Бронза|Титан",0xa5b1bd,0xcb936b,0x7385ef),
-            new Scene("Lattice","Мембрана",3,"Курсор натягивает сетку, а быстрый взмах посылает по ней импульс.","Фарфор|Ток|Спектр",0xefefef,0x57eaff,0xee82ed),
             new Scene("Beacons","Три маяка",2,"Проведите между башнями, чтобы по очереди зажечь их свет.","Коралл|Полночь|Янтарь",0xff6b73,0x678bff,0xffb461),
             new Scene("Ronin","Ронин",2,"Взмах мыши поднимает траву и меняет направление ветра у горы.","Киноварь|Туман|Охра",0xff3c20,0x7fafde,0xf5ab45),
-            new Scene("Vigil","После битвы",2,"Мышь перемещает солнечный блик по доспехам и раскрывает цветы.","Май|Лаванда|Лёд",0xffaf80,0xb68aff,0x96e7ff)
         };
         public static int Index(string id)=>Array.FindIndex(Library,s=>s.Id==id);
     }
@@ -137,9 +133,9 @@ namespace Umbra
                 cfg.UpgradeIcons=Value(map,"Version",1,2,0)>0;
                 if(map.TryGetValue("Current",out string current))cfg.Current=Math.Max(0,Scene.Index(current));
                 if(map.TryGetValue("Active",out string active))cfg.Active=Scene.Index(active);
-                if(map.TryGetValue("Video",out var video)&&cfg.Active>=0){
-                    if(File.Exists(video))cfg.WallpaperFile=video;
-                    else if(video!="")cfg.Active=-1;
+                if(map.TryGetValue("Video",out var video)&&video!=""){
+                    if(File.Exists(video)){cfg.WallpaperFile=video;if(cfg.Active<0)cfg.Active=cfg.Current;}
+                    else cfg.Active=-1;
                 }
                 for(int n=0;n<10;n++)
                     if(map.TryGetValue("Recent"+n,out var path)&&File.Exists(path))cfg.Recent.Add(path);

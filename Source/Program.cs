@@ -12,8 +12,8 @@ using System.Reflection;
 [assembly:AssemblyTitle("Umbra")]
 [assembly:AssemblyDescription("Живые обои для Windows")]
 [assembly:AssemblyProduct("Umbra")]
-[assembly:AssemblyVersion("2.1.0.0")]
-[assembly:AssemblyFileVersion("2.1.0.0")]
+[assembly:AssemblyVersion("2.1.1.0")]
+[assembly:AssemblyFileVersion("2.1.1.0")]
 namespace Umbra
 {
     internal static partial class Program
