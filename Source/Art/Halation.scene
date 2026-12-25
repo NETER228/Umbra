@@ -1,0 +1,14 @@
+// Multi-scale light scatter from the rendered accretion flow.
+float3 soft(float2 uv,float lod) {
+    return backgroundTex.SampleLevel(borderSamp,uv,lod).rgb;
+}
+float3 art(float2 p,float2 uv) {
+    float lod=clamp(log2(frame.y*.014),1.,5.);
+    float3 src=soft(uv,0);
+    float3 glow=.18*soft(uv,lod-1.6)+.25*soft(uv,lod-.25)+.29*soft(uv,lod+1.15)+.28*soft(uv,lod+2.32);
+    glow=max(0,glow-.044);
+    float3 tone=choose(float3(1,.58,.21),float3(.15,.55,1.),float3(.72,.15,.86));
+    float3 halo=glow*.56+glow*glow*.37;
+    halo=lerp(halo,dot(halo,float3(.34,.46,.2))*tone,.27);
+    return saturate(src+(1.-src)*halo*.79);
+}

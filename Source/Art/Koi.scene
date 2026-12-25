@@ -1,0 +1,148 @@
+// Painted pond: pebbles, light refracted through the surface and floating pads.
+float pad(float2 p, inout float3 col,float radius,float id) {
+    float2 s=rot(p/radius,id*2.7);
+    float r=length(s),theta=atan2(s.y,s.x);
+    float blade=r-.98+.023*sin(theta*17)+.016*sin(theta*34);
+    float slit=abs(s.y)-s.x*.126;
+    float d=max(blade,-slit);
+    float3 leaf=lerp(float3(.038,.175,.137),float3(.28,.61,.29),.23+.6*saturate(s.y*.35+.46)+.21*hash(id));
+    float vein=bell(sin(theta*8.+r*.66)*10.*r);
+    leaf+=float3(.34,.45,.17)*(.41*vein+.17*noise(s*11.)+.43*bell((d+.05)*22.));
+    col*=1.-.54*bell(r*.91)*(1.-smoothstep(.97,1.46,r));
+    col=lerp(col,leaf,cut(d,.012));
+    return d;
+}
+float4 bake(float4 sv:SV_Position):SV_Target {
+    float2 p=(sv.xy/frame.xy-.5)*float2(2.2*extras[4].x,-1.2375);
+    float sand=fine(p*5+2);
+    float light=fine(p*3.+4.7);
+    float3 col=lerp(float3(.009,.058,.081),float3(.036,.44,.407),sand*.57+light*.43);
+    float2 coord=p*12;
+    float2 cell=floor(coord);
+    float d=9;float2 stone=0,rnd=0;
+    [unroll]for(int i=-1;i<2;i++) [unroll]for(int j=-1;j<2;j++){
+        float2 id=cell+float2(i,j);
+        float2 rv=hash22(id);
+        float2 v=coord-id-.13-.74*rv;
+        v.y*=1.24;
+        float z=length(v)/(.22+.46*rv.y);
+        if(z<d){d=z;stone=v;rnd=rv;}
+    }
+    float grain=fine(p*51);
+    float3 rock=lerp(float3(.09,.132,.15),float3(.42,.55,.44),rnd.x)*(.75+.46*grain+stone.y*.84);
+    col=lerp(col,rock,(1-smoothstep(.72,1.04,d))*saturate(light-.24));
+    col*=.51+.65*smoothstep(.13,.75,sand);
+    col+=float3(.02,.17,.14)*bell(length(p+float2(.21,-.19))*2.4);
+    // Groups of lily pads live at the edge of the frame.
+    float mask=6.;
+    [unroll]for(int g=0;g<4;g++){
+        float2 origin=g==0?float2(-.77,.4):g==1?float2(.806,-.37):g==2?float2(-.63,-.52):float2(.91,.42);
+        [unroll]for(int l=0;l<8;l++){
+            float id=g*21.+l+17.;
+            float2 c=origin*float2(extras[4].x,1)+unitv(id*2.399)*sqrt((float)l)*.097;
+            float radius=.049+.046*hash(id*2.31);
+            if(length(p-c)<radius*1.47)mask=min(mask,pad(p-c,col,radius,id));
+        }
+    }
+    [unroll]for(int k=0;k<3;k++){
+        float2 center=k==0?float2(-.66,.362):(k==1?float2(.73,-.348):float2(-.564,-.451));
+        float2 q=(p-center*float2(extras[4].x,1))*(k==2?31:19);
+        float r=length(q);
+        if(r<1.53){
+            col*=.52+.48*smoothstep(.86,1.5,r);
+            [unroll] for(int j=0;j<3;j++){
+                float b=atan2(q.y,q.x)*4+j*1.95+k;
+                float petal=cos(b);
+                float edge=r-1+j*.21+.21*(1-petal)*.55;
+                float spine=.71+.27*petal;
+                float3 silk=lerp(float3(1.,.276,.472),float3(1.,.954,.816),saturate((.27+.54*r+.21*j)*spine));
+                col=lerp(col,silk,cut(edge,.03));
+                mask=min(mask,edge);
+            }
+            col=lerp(col,float3(1,.77,.21)+.16*hash2(floor(q*22)),cut(r-.21,.063));
+        }
+    }
+    return float4(col,cut(mask,.021));
+}
+float ellipse(float2 p,float2 r){return (length(p/r)-1)*min(r.x,r.y);}
+void fish(inout float3 col,float2 p,float4 pose,float4 detail) {
+    float2 q=(p-pose.xy)/detail.x;
+    float2 fw=pose.zw;
+    q=float2(dot(q,fw),dot(q,float2(-fw.y,fw.x)));
+    float a=detail.y, k=detail.z;
+    float px=PX/detail.x;
+    float ux=.39-q.x;
+    float bend=sin(a-ux*5.2)*.082*ux*ux+detail.w*.113*sq(max(0,ux-.19));
+    q.y-=bend;
+    float y=abs(q.y);
+    float u=saturate(ux/.78);
+    float width=.143*sqrt(max(0,1-sq(2*u-1)))*lerp(1.09,.24,u*u*(3-2*u))+.013*smoothstep(.58,.88,u);
+    float body=max(y-width,max(q.x-.39,-.391-q.x));
+    float shadow=ellipse(q-float2(-.027,-.058),float2(.376,.114));
+    col*=1-.41*smoothstep(.11,-.045,shadow);
+    float2 tail=float2(q.x+.367,y);
+    tail.y-=max(-tail.x,0)*.39;
+    float fin=max(ellipse(tail+float2(.098,0),float2(.156,.051)),tail.x-.064);
+    float finBeat=.26+sin(a+.48)*.184;
+    float2 wing=rot(float2(q.x-.105,y-.134),finBeat+.36);
+    float side=ellipse(wing,float2(.103,.057));
+    float2 rudder=rot(float2(q.x+.107,y-.087),.66);
+    float back=ellipse(rudder,float2(.062,.029));
+    float fim=min(fin,min(side,back));
+    float stria=.85+.079*sin(atan2(y-.101,q.x-.211)*54)+.085*sin(atan2(y,q.x+.36)*61.);
+    float3 white=float3(1.,.945,.799);
+    float3 red=float3(.99,.225,.071);
+    float3 gold=float3(1.,.66,.14);
+    float3 black=float3(.051,.064,.086);
+    float3 base=k==2?gold:(k==3?black:white);
+    float3 tip=k==1?red:base;
+    float3 finCol=lerp(tip,white,.39)*stria;
+    col=lerp(col,finCol,(.78*cut(fim,px)+.19*bell(fim*1.7/px)));
+    float2 pattern=q*float2(7.7,9.7)+float2(k*7.9,k*.063);
+    float s=noise(pattern)+.36*(noise(pattern*2.97)-.5)+.19*(noise(pattern*6)-.5);
+    float ink=noise(pattern+4.7)+.21*(noise(pattern*4)-.5);
+    float3 scale=base;
+    if(k<1.5||k==4.){
+        float patch=k==4.?max(0.,1.16-length((q-float2(.225,0))*8.6)):(k==1.?s+.14:s);
+        scale=lerp(white,red,smoothstep(.47,.53,patch));
+    }
+    if(k==3||k==1)scale=lerp(scale,k==3.?gold:black,smoothstep(.59,.68,ink));
+    if(k==2)scale=lerp(gold,white,smoothstep(.47,.81,s));
+    float2 grid=float2((q.x+.46*y)*46,q.y*45.);
+    grid.x+=.5*floor(grid.y);
+    float edge=bell((length(frac(grid)-float2(.49,.51))-.41)*14.);
+    float rim=saturate(y/(width+.0001));
+    float gleam=bell((q.y-.025)/.027);
+    scale*=1.012-.38*rim*rim-.091*edge*step(q.x,.14);
+    scale+=.11*gleam+.14*bell((q.y-.012)*111.)*step(q.x,.13);
+    scale=lerp(scale,white,.3*bell((q.x-.185-.7*y*y)*133.));
+    float2 eye=float2(q.x-.282,y-.075);
+    scale=lerp(scale,float3(.96,.72,.28),cut(length(eye)-.022,px));
+    scale=lerp(scale,float3(.026,.019,.012),cut(length(eye)-.016,px*.62));
+    scale+=.9*bell(length(eye-float2(.004,.006))/.0065);
+    col=lerp(col,scale,cut(body,px));
+    float whisker=segDist(float2(q.x,y),float2(.369,.034),float2(.402,.073));
+    col=lerp(col,white,.69*cut(whisker-.003,px));
+}
+float3 art(float2 p,float2 uv) {
+    float4 ic=field(uv);
+    float2 flow=noise2(p*4.3+float2(T*.109,.013*T))-.5;
+    float2 wave=ripples(p,.143,171.);
+    float2 q=p+flow*.009+wave*.006+ic.xy*.003;
+    float4 ground=backgroundTex.SampleLevel(borderSamp,(q-.008*hand.xy*hand.z)/float2(2.2*extras[4].x,-1.2375)+.5,.39);
+    float3 col=ground.rgb;
+    [loop]for(int f=6;f>=0;f--) {
+        float4 b=bodies[f],m=motions[f];
+        [branch]if(dot2(q-b.xy)<.47*sq(m.x))fish(col,q,b,m);
+    }
+    float caustic=noise(q*9+flow*2.+T*.081);
+    float water=bell((caustic-.52)*21.)*.046+bell((caustic-.52)*6.)*.052;
+    water+=bell((noise(q*14+flow*1.25-T*.093)-.47)*14.)*.032;
+    col+=float3(.42,.95,.89)*(water+length(wave)*.36);
+    col=lerp(col,ground.rgb,ground.a);
+    col+=float3(.61,.91,.92)*(.17*bell((ic.z-.57-.044*sin(T*2.3))*43.)+.07*bell((ic.z-.42)*42.));
+    col+=float3(.93,1,.75)*starGrid(p+flow*.017,22.,.19,.035,3)*(.57+.41*sin(2*T+floor(p.x*22)));
+    float3 amber=col*float3(1.12,.99,.81)+float3(.4,.1,.02)*col.g*.43;
+    float3 night=col*float3(1.,.66,.88)+float3(.03,.02,.28)*col.g;
+    return choose(col,amber,night)*(1.-.45*dot2(uv-.5))*(1.-.42*ic.w);
+}

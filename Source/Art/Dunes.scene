@@ -1,0 +1,65 @@
+// Flat, layered landscape. Hot air balloons rise past the setting sun.
+float3 balloon(float2 q,float size,float id,float3 sky) {
+    float2 s=q/size;
+    float px=PX/size;
+    float3 ink=float3(.186,.069,.153);
+    float3 poppy=float3(.94,.24,.14);
+    float3 sand=float3(1.,.823,.41);
+    float w=1.0-.12*max(0.,-s.y);
+    float x=abs(s.x);
+    float r=length(s*float2(1./w,1.04));
+    float cone=max(abs(s.x)-(.93+.51*s.y),max(-s.y-1.47,s.y+.451));
+    float d=min(r-1.,cone);
+    float f=clamp(s.x/(max(.211,1.0+.496*min(s.y+.34,0.))),-1.,1.);
+    float fold=cos(asin(f)*9.1);
+    float3 stripe=lerp(id>1.?ink:poppy,sand,smoothstep(-.1,.1,fold));
+    stripe*=.81+.16*s.x+.04*fold;
+    if(s.y<-1.22 || s.y>.89)stripe=ink;
+    sky=lerp(sky,stripe,cut(d,px));
+    if((abs(x-.137)<.019&&s.y<-1.4 && s.y>-1.88)||(x<.19&&abs(s.y+1.93)<.158))sky=ink;
+    return sky;
+}
+float3 art(float2 p,float2 uv) {
+    float2 m=hand.xy*hand.z;
+    float4 dunesIcons=field(uv);
+    float2 q=p-m*.012;
+    float3 sky=gradient3(saturate(uv.y*1.67),float3(.373,.156,.38),float3(.984,.361,.293),float3(1.,.823,.472));
+    float2 sun=q-float2(.184*A,.151);
+    float r=length(sun);
+    sky+=float3(.15,.16,.022)*bell(r*2.9);
+    sky=lerp(sky,float3(1.,.92,.616),cut(r-.151,PX));
+    sky+=starGrid(q,22,.481,.028,5.)*float3(.8,.71,.46)*smoothstep(.19,.46,q.y);
+    float haze=noise(q*float2(3.2,45)+float2(T*.067,4))+.39*noise(q*float2(9,113)+float2(T*.11,0));
+    sky+=float3(.084,.073,.064)*smoothstep(.82,.85,haze)*bell((q.y-.13)*5.1);
+    float3 col=sky;
+    float back=.037+.043*sin(q.x*4.7+1.11)+.046*noise(float2(q.x*7.6,2.4))+.017*noise(float2(q.x*23,4))+.006*noise(float2(q.x*89,2));
+    if(q.y<back)col=lerp(float3(.81,.321,.29),float3(1,.696,.385),saturate(.64-q.y*4.1));
+    float2 orb=p+float2(.35+.029*sin(T*.143),-.201+.032*cos(T*.227))-m*.04;
+    col=balloon(orb,.049,1,col);
+    col=balloon(p+float2(.172+.023*cos(T*.121),-.121+.016*sin(T*.19))-m*.023,.025,2,col);
+    col=balloon(p+float2(.633-.041*cos(T*.093),-.255+.017*sin(T*.22))-m*.032,.017,3,col);
+    [unroll]for(int i=0;i<6;i++) {
+        float z=i/5.;
+        float s=i*1.789+.51;
+        float x=p.x-m.x*(.021+.075*z)+.011*sin(T*.17+s);
+        float y=p.y-m.y*(.014+.037*z)-.016*dunesIcons.y-.022*dunesIcons.z;
+        float h=.054*sin(4.7*x+s)+.032*sin(9.1*x+s*1.89+.31*sin(x*3.1))-.014-z*.376;
+        float dh=h-y;
+        float crest=sin(4.7*x+s+dh*3.7)+.38*cos(8.7*x+1.43*s-dh*6.4);
+        float3 shade=gradient3(z,float3(.91,.357,.191),float3(.552,.135,.237),float3(.135,.065,.187));
+        float3 lit=gradient3(z,float3(1,.67,.261),float3(.99,.33,.138),float3(.50,.083,.231));
+        float f=smoothstep(-.084,-.064,crest+.38*sin(2.4*x+z*2.4)+dh*3.8);
+        float3 dune=lerp(shade,lit,.26+.61*f+.14*sin(x*7+s));
+        dune*=1.-.33*saturate(dh*5.);
+        dune+=.093*bell(dh*68.);
+        dune+=.016*bell((frac((dh+.024*sin(x*16+s))*86)-.5)*3.)*z;
+        col=lerp(col,dune,cut(-dh,PX));
+        col+=float3(1,.57,.17)*bell((dh+.006)*71.)*.105;
+    }
+    float dust=starGrid(p-.029*dunesIcons.xy-float2(T*.073,.017*sin(p.x*11.+T)),53,.12,.064,1.128);
+    col+=.37*dust*float3(1.,.63,.19)*bell((q.y+.22)*5.);
+    float3 dawn=col.bgr*float3(.81,.97,1.17);
+    float3 dusk=col*float3(.34,.51,.73)+float3(.027,.047,.318)*col.r+float3(.48,.53,.74)*smoothstep(.84,.9,col.g);
+    float skyWake=starGrid(p-.043*dunesIcons.xy-float2(.076*T,.01*sin(T)),41,.67,.092,2.7)*dunesIcons.z;
+    return (choose(col,dawn,dusk)+skyWake*.68)*(1.-dot2(uv-.5)*.136)*(1.-.216*dunesIcons.w);
+}

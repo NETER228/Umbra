@@ -1,0 +1,210 @@
+#define OUTPUT_MASK poolSurface
+static float poolSurface=0.;
+// Ray/plane intersections and vaulted, extruded portals. Distances are in metres.
+#define WALL 3.64
+#define FIRST 3.92
+#define PITCH 4.93
+#define THICK .72
+#define ROOF 5.25
+#define SPRING 1.99
+#define RAD 1.862
+float opening(float2 q){q.y=max(q.y-SPRING,0.);return length(q)-RAD;}
+float aperture(float2 zy){
+    float z=frac((zy.x-.02)/PITCH)*PITCH;
+    float2 w=float2(z-2.019,max(zy.y-2.71,0.));
+    return max(1.09-zy.y,length(w)-1.395);
+}
+float sunlight(float3 p){
+    float d=WALL-p.x;
+    float2 window=p.zy+d*float2(-.615,.767);
+    float bright=cut(aperture(window),.042+.013*d);
+    float wall=p.z-FIRST;
+    float shadow=frac((wall-.001)/PITCH)*PITCH;
+    float hit=min(1.,shadow/(d*.615+.001));
+    float obstacle=smoothstep(.018,.122,opening(p.xy+d*hit*float2(1,.767)));
+    bright*=1.-obstacle*step(shadow,d*.615)*step(.001,wall);
+    return bright;
+}
+float3 hall(float3 o,float3 v,out float travel,out float3 normal,out float type){
+    float side=(WALL-o.x*sign(v.x))/max(.0001,abs(v.x));
+    float ceilT=(ROOF-o.y)/max(v.y,.0001);
+    travel=min(side,ceilT);
+    normal=side<ceilT?float3(-sign(v.x),0,0):float3(0,-1.,0);
+    type=side<ceilT?1.:2.;
+    if(o.z>=FIRST+5.*PITCH){type=4;return o+v*travel;}
+    if(travel*v.z+o.z>FIRST+5.*PITCH){
+        travel=(FIRST+5.*PITCH-o.z)/v.z;
+        normal=float3(0,0,-1.);type=4;
+    }
+    [loop]for(int k=0;k<5;k++){
+        float z=FIRST+k*PITCH;
+        float start=max(0.,(z-o.z)/v.z),end=(z+THICK-o.z)/v.z;
+        if(start>=travel)break;
+        if(end<=0.)continue;
+        float3 front=o+v*start;
+        if(opening(front.xy)>0.){
+            normal=float3(0,0,-1.);
+            travel=start;type=0.;break;
+        }
+        if(opening((o+v*end).xy)>0.){
+            [unroll]for(int j=0;j<7;j++){
+                float h=.5*(start+end);
+                if(opening((o+v*h).xy)<0.)start=h;else end=h;
+            }
+            travel=end;
+            float2 xy=(o+v*travel).xy;
+            normal=float3(-normalize(float2(xy.x,max(xy.y-SPRING,0.))),0.);
+            type=3.;break;
+        }
+    }
+    return o+v*travel;
+}
+float shimmer(float2 x){
+    float2 w=noise2(x*1.17+float2(.21*T,.146*T));
+    float a=abs(noise(x*4.6+w*2.7+.23*T)-.49);
+    float b=abs(noise(x*4.4-w*2.-.19*T)-.52);
+    return bell(min(a,b)*32.)*.48+bell((a-b)*19)*.38;
+}
+float grout(float2 xy,float size,float fuzz){
+    float2 d=abs(frac(xy/size+.5)-.5);
+    float lineDist=min(d.x,d.y);
+    return cut(lineDist-.017,min(.127,.007+fuzz/size))*(1.-smoothstep(.017,.087,fuzz));
+}
+float3 masonry(float3 posW,float3 n,float t,float type){
+    float2 xy=posW.xy;
+    float fog=saturate((t+posW.z)*.016);
+    float light=sunlight(posW);
+    float edges=opening(posW.xy);
+    float tile=.1862;
+    float trim=0.;
+    float3 plaster=choose(float3(.953,.928,.858),float3(1.,.823,.804),float3(.367,.465,.713));
+    float3 shadow=choose(float3(.27,.483,.55),float3(.443,.375,.561),float3(.038,.088,.218));
+    float3 sun=choose(float3(1.,.799,.538),float3(1.,.776,.609),float3(.54,.817,1.));
+    float3 sky=choose(float3(.581,.902,1.),float3(1.,.806,.692),float3(.14,.213,.59));
+    if(type==4.)return lerp(sky,1.,.48);
+    if(type==0.){
+        trim=bell((edges-.123)*223.);
+        if(edges<.128&&posW.y>SPRING){
+            xy=float2(RAD*atan2(posW.x,posW.y-SPRING),edges);
+        }
+    }else if(type==1.){
+        xy=posW.zy;
+        float portal=aperture(xy);
+        if(portal<0.)return lerp(sky,1.,saturate(.88-posW.y*.134))+.18;
+        trim=bell((portal-.108)*203.);
+    }else if(type==2.){
+        xy=posW.xz;
+        light=0.;
+    }else{
+        xy=float2(posW.z,posW.y>SPRING?SPRING+RAD*atan2(posW.y-SPRING,abs(posW.x)):posW.y);
+    }
+    float lines=grout(xy,tile,t*PX*1.03);
+    float grain=hash2(floor(xy/tile));
+    float damp=exp2(-max(0.,posW.y)*1.6);
+    float bleach=.69+.19*n.x+.095*n.y-.113*n.z;
+    float3 c=lerp(shadow,plaster,saturate(bleach-.47*damp-.25));
+    c*=.93+.064*grain;
+    c+=sun*light*(.085+.75*saturate(dot(n,normalize(float3(1.,.767,-.615)))));
+    c+=.053*sun*bell((posW.y-.75)*.83);
+    float burn=shimmer(xy+posW.z*.36);
+    c+=shadow*damp*(burn*.55+.099);
+    c*=1.-.164*lines-.139*trim;
+    c*=1.-.39*exp2(-abs(ROOF-posW.y)*5.);
+    c*=1.-.37*exp2(-abs(posW.y)*17.);
+    if(type==3.)c*=.82+.13*bell((frac((posW.z-FIRST)/PITCH))*13.);
+    return lerp(c,sky,fog*.64);
+}
+// Stainless ladder. Find the nearest point of each short tube to the view ray,
+// and shade the visible cylindrical surface including its image in the water.
+void tube(float3 o,float3 v,float3 a,float3 b,float radius,inout float dist,inout float3 normal){
+    float3 axis=b-a;
+    float3 dx=a-o;
+    float3 f=axis-v*dot(v,axis);
+    float h=saturate(-dot(dx,f)/max(1e-8,dot(f,f)));
+    float3 ray=dx+h*axis;
+    float z=dot(ray,v);
+    float3 tangent=v*z-ray;
+    float h2=radius*radius-dot(tangent,tangent);
+    if(h2<0.||z<0.)return;
+    z-=sqrt(h2);
+    if(z<dist){
+        dist=z;
+        normal=normalize(z*v-ray);
+    }
+}
+float3 ladder(float3 c,float3 o,float3 v,float maxDist){
+    float z=(3.62-o.z)/v.z;
+    float3 approx=o+v*z;
+    [branch]if(z>0.&&abs(approx.x+2.641)<.94&&approx.y<1.46&&approx.y>-.36){
+        float dist=maxDist;
+        float3 n=0;
+        [unroll]for(int j=0;j<2;j++){
+            float x=-2.36-j*.58;
+            tube(o,v,float3(x,-.29,3.456),float3(x,.79,3.456),.033,dist,n);
+            float3 a=float3(x,.79,3.456);
+            [loop]for(int k=1;k<=9;k++){
+                float2 d=unitv(PI-k*PI/18.);
+                float3 b=float3(x,.79+.23*d.y,3.686+.23*d.x);
+                tube(o,v,a,b,.033,dist,n);a=b;
+            }
+            tube(o,v,a,float3(x,1.02,3.955),.033,dist,n);
+            tube(o,v,float3(x,1.02,3.885),float3(x,1.02,3.95),.074,dist,n);
+        }
+        [unroll]for(int i=0;i<2;i++)
+            tube(o,v,float3(-2.94,.18+i*.265,3.456),float3(-2.36,.18+i*.265,3.456),.022,dist,n);
+        if(dist<maxDist){
+            float3 shine=reflect(v,n);
+            float intensity=.15+.47*smoothstep(-.4,.51,shine.y)+.79*bell((shine.x-.62)*9.)+.36*bell(shine.z*5.);
+            c=lerp(float3(.45,.82,.86),1.,smoothstep(-.31,.42,shine.y))*intensity;
+            if(PALETTE>1.5)c*=float3(.522,.69,.86);
+        }
+    }
+    return c;
+}
+float3 art(float2 p,float2 uv){
+    float4 ic=field(uv);
+    float2 m=hand.xy*hand.z;
+    float3 eye=float3(.517+.317*sin(.092*T)+m.x*.598,1.39+.031*sin(T*.24)+m.y*.211,.106*cos(T*.12));
+    float3 v=normalize(float3(p.x,p.y-.071,.714));
+    v.xz=rot(v.xz,.136+.077*m.x+.027*sin(T*.083));
+    float tanY=v.y;
+    float t,type;float3 n;
+    float3 hit=hall(eye,v,t,n,type);
+    float firstHit=t;
+    float3 c;
+    [branch]if(hit.y<0.){
+        float3 water=eye-v*eye.y/v.y;
+        firstHit=-eye.y/v.y;
+        poolSurface=1.;
+        float2 xz=water.xz;
+        float2 surf=noise2(xz*float2(1.78,4.27)+float2(T*.15,T*.37))-.5;
+        float2 rel=noise2(xz*float2(5.,11.)+surf*.72-float2(T*.32,T*.65))-.5;
+        float2 turbulence=ripples(p,.288,138.);
+        float d=length(p-hand.xy);
+        turbulence+=hand.z*.28*unitv(atan2(p.y-hand.y,p.x-hand.x))*sin(144*d-T*4.)*bell(d*7.);
+        float2 ripple=surf*.043+.027*rel+.095*turbulence+.037*ic.xy;
+        float3 reflectRay=reflect(v,normalize(float3(ripple.x,1.,ripple.y)));
+        reflectRay.y=max(.003,reflectRay.y);
+        float3 bounced=hall(water,reflectRay,t,n,type);
+        float3 reflection=ladder(masonry(bounced,n,t,type),water,reflectRay,t);
+        float2 floorPos=xz+v.xz*.87+ripple*4.33;
+        float lines=grout(floorPos,.231,PX*5./(-tanY+.26));
+        float glare=sunlight(water);
+        float bright=sunlight(float3(floorPos.x,-1.,floorPos.y));
+        float3 deep=choose(float3(.008,.384,.446),float3(.258,.323,.59),float3(.012,.139,.273));
+        float3 shine=choose(float3(.174,.867,.813),float3(.459,.883,.937),float3(.05,.574,.82));
+        float chroma=shimmer(floorPos*.88);
+        float3 pool=lerp(deep,shine,.143+.571*bright+.199*glare);
+        pool+=shine*(.154+.378*bright)*chroma;
+        pool*=1.-lines*.206;
+        float fresnel=.14+.74*pow(saturate(1.+v.y),3.7);
+        c=lerp(pool,reflection,fresnel);
+        c+=.081*glare+.145*shine*bell((ic.z-.57)*28.);
+    }else{
+        c=masonry(hit,n,t,type);
+        c+=float3(.97,.879,.672)*.056*bell((p.x-.452)*2.8);
+    }
+    c=ladder(c,eye,v,firstHit);
+    c=min(c,.811)+.198*(1.-exp2(-max(c-.811,0.)*6.2));
+    return c*(1.-.21*ic.w)*(1.-dot2(uv-.5)*.156);
+}

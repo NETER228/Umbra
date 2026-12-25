@@ -1,0 +1,116 @@
+// Palm-lined highway, progressing at a continuous distance even when the mouse speed changes.
+float frond(float2 p,float a,float len,float thick,float curv,float softness){
+    p=rot(p,-a);
+    float t=p.x/len;
+    float s=saturate(t);
+    float bend=curv*s*s;
+    float v=p.y/len+bend;
+    float edge=.19*sqrt(max(0.,4.*s*(1.-s)))*thick;
+    float needle=frac(20.*t-abs(v)*5.31);
+    float width=(.51+.46*smoothstep(.03,.34,needle))*(1.-smoothstep(.75,1.,needle)*.64);
+    float shape=max(max(-t,t-1.),max(v-.36*edge*width,-v-edge*width));
+    return cut(shape*len,softness);
+}
+float palm(float2 q,float seed,float inv){
+    if(q.y<0||q.y>1.44||abs(q.x)>.69)return 0;
+    float lean=.08+.093*seed;
+    q.x+=lean*q.y*(1.68-.68*q.y);
+    float trunk=abs(q.x)-.010-.024*sq(1.-q.y)-.004*frac(q.y*32.);
+    float result=cut(max(trunk,q.y-1.),inv);
+    q.y-=1.;
+    if(q.y<-.63)return result;
+    [unroll]for(int k=0;k<8;k++){
+        float side=(k%2==0?1:-1);
+        float n=hash(seed*14.5+17*k);
+        float2 h=q*float2(side,1);
+        float rad=-.44+.48*floor(float(k)*.5)+n*.18+.03*sin(T*1.16+4*k);
+        result=max(result,frond(h,rad,.35+n*.16,.71+n*.23,.47+.41*n,inv));
+    }
+    return result;
+}
+float3 art(float2 p,float2 uv){
+    float4 ico=field(uv);
+    float2 mouse=hand.xy*hand.z;
+    float drive=.263*T+extras[8].x;
+    float shift=mouse.x*.169+.027*sin(T*.24);
+    float2 q=p+float2(shift*.32,.076+mouse.y*.043);
+    float3 dark=choose(float3(.031,.009,.093),float3(.091,.018,.112),float3(.026,.015,.125));
+    float3 pink=choose(float3(1,.039,.488),float3(1,.28,.064),float3(.894,.04,.925));
+    float3 sky=choose(float3(.441,.022,.47),float3(.683,.076,.305),float3(.175,.027,.483));
+    float3 neon=choose(float3(.149,.52,1.),float3(.984,.165,.29),float3(.08,.75,1.));
+    float3 base=choose(float3(1.,.352,.24),float3(.99,.611,.172),float3(.69,.14,.67));
+    float3 sunTop=choose(float3(1,.929,.33),float3(1.,1,.748),float3(.297,.972,1.));
+    float3 c=gradient3(saturate(1.11-q.y*2.08),dark,sky,base);
+    float haze=bell(q.y*7.);
+    c+=base*haze*.29;
+    float2 a=q-float2(.038*sin(T*.061),.148+.009*sin(T*.216));
+    float r=length(a);
+    float size=.196*min(1.,A/1.26);
+    c+=base*bell(r/(size*1.5))*.66;
+    float dust=starGrid(q-float2(T*.002,0.)-.029*ico.xy,34.,.38,.043,97);
+    c+=dust*smoothstep(.22,.44,q.y)*.86;
+    float2 b=a/size;
+    float s=frac(b.y*7.42-.183*T);
+    float lines=(1.-smoothstep(-.97,.26,b.y));
+    float gaps=.044+.823*pow(saturate(lines),1.25);
+    float mask=smoothstep(gaps-.056,gaps+.036,s)+smoothstep(.09,.13,b.y);
+    float3 disk=lerp(pink,sunTop,saturate(b.y*.69+.38));
+    c=lerp(c,disk,aa(r-size)*saturate(mask));
+    c+=.088*sunTop*bell((r-size)*96.);
+    float cloud=pow(saturate(noise(float2(q.x*7.+T*.021,q.y*91.))-.37),2.3);
+    c+=float3(1.,.377,.234)*cloud*.74*bell((q.y-.186)*9.);
+    [unroll]for(int m=0;m<3;m++){
+        float tx=q.x+1.23*m+shift*.07*m;
+        float f=.48*noise(float2(tx*7.,m))+.32*noise(float2(tx*14.,m))+.16*noise(float2(tx*31.,m))+.04*noise(float2(tx*77.,m));
+        float high=(.042+.31*smoothstep(.095,.794,abs(q.x)))*(f+.13)*(1.-m*.16);
+        float3 ridge=lerp(lerp(sky*.89,dark,m*.45),base,.34*(1.-m*.35)*haze);
+        c=lerp(c,ridge+pink*.22*bell((q.y-high)/.004),aa(q.y-high));
+    }
+    c=lerp(c,sky*.64+pink*.43,exp2(-abs(q.y)*80.));
+    if(q.y<0.){
+        float depth=-q.y;
+        float z=1./max(.002,depth);
+        float road=q.x-depth*shift*1.37;
+        float rw=depth*1.78;
+        float lane=abs(road);
+        float x=road*z;
+        float gridZ=frac(.245*z+drive*1.7);
+        float gx=abs(frac(x*.74)-.5);
+        float gy=abs(gridZ-.5);
+        float gridX=cut((gx-.014)*depth,PX*1.28);
+        float gridY=cut((gy-.022)*depth*depth,PX*.46)*smoothstep(.056,.178,depth);
+        float3 land=dark*.55+sky*.31*exp2(-depth*4.);
+        land+=neon*(gridX+.82*gridY)*(.55+.4*bell(depth*8))*smoothstep(.02,.12,depth);
+        float asphalt=noise(float2(p.x*117.,z*8+drive*51.));
+        float3 pavement=dark*.57+.11*pink*bell(road*9.)*(.44+asphalt);
+        float gap=lane-rw;
+        float shoulder=abs(gap+.062*depth);
+        float stripes=step(.49,frac(.177*z+drive*1.1));
+        pavement+=pink*.43*bell(gap/.028)+neon*.29*bell((gap+.035)*32.);
+        pavement+=lerp(pink,neon,stripes)*aa(shoulder-.034*depth);
+        pavement+=neon*.69*aa(abs(lane-.593*depth)-.014*depth)*stripes;
+        pavement+=pink*.15*bell(gap/.004);
+        c=lerp(pavement,land,aa(-gap));
+        c+=.79*pink*bell(gap/.004)+.19*neon*bell((gap-.024)*97);
+        c=lerp(c,sky*.64+pink*.43,exp2(-depth*38.));
+    }
+    // Perspective is determined by the distance to each tree in its lane.
+    [loop]for(int j=11;j>=0;j--){
+        float z=j+1.15-frac(drive);
+        float depth=.232/z;
+        float x=q.x-shift*depth;
+        float side=sign(x);
+        float id=j+floor(drive)+41*side;
+        float seed=hash(id);
+        float h=depth*(2.95+seed*1.08);
+        float2 leaf=float2(abs(x)-depth*(3.86+seed*.52),q.y+depth)/h;
+        float maskTree=palm(leaf,seed,PX/h)*(1.-smoothstep(8.,11.1,z));
+        float3 tree=lerp(dark*.074,sky*.6,smoothstep(2.,11.,z));
+        c=lerp(c,tree,maskTree);
+    }
+    c+=.18*base*bell(q.y*24)*bell(q.x*6.);
+    // The positions of icons seed a small reflected neon stripe.
+    c+=pink*bell((ico.z-.53)*45.)*.36;
+    c+=neon*ico.w*bell((q.y+.14+sin(T*.82+q.x)*.04)*23)*.46;
+    return c*(1.-.56*dot2(uv-.5))*(1.-.37*ico.w);
+}

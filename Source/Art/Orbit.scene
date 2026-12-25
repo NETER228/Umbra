@@ -1,0 +1,89 @@
+// Orthographic view of an ice giant, cloud belts, a moon and a shadowed ring.
+float4 bake(float4 sv:SV_Position):SV_Target {
+    float2 uv=sv.xy/frame.xy;
+    float2 p=(uv-.5)*float2(2.24*extras[4].x,-1.26);
+    float2 q=rot(p,-.54);
+    float n=fine(p*4.8+.51);
+    float h=fine(q*float2(5.,9.)+n*2.);
+    float streak=bell((q.y+.34+.33*n-.23*h)*3.1);
+    float3 sky=float3(.009,.013,.047)+float3(.136,.129,.288)*n*n;
+    sky+=float3(.154,.242,.53)*streak*pow(abs(h),2.)+.13*streak*pow(abs(n),4.);
+    float band=starGrid(p,109,.42,.074,6.)+starGrid(p,51,.24,.055,4.)+starGrid(p,13,.19,.021,35.);
+    sky+=lerp(float3(.82,.83,1.),float3(.68,.77,1.),n)*band*(.81+.38*streak);
+    return float4(sky,1.);
+}
+float ring(float r) {
+    float inner=smoothstep(1.25,1.42,r)*(1.-smoothstep(1.61,1.64,r));
+    float outer=smoothstep(1.68,1.69,r)*(1.-smoothstep(2.03,2.1,r));
+    float gap=1-.78*bell((r-1.947)*104.);
+    float grooves=.56+.25*noise(float2(r*92,2))+.21*noise(float2(r*275,5));
+    float f=.43*inner+.93*outer*gap+.29*bell((r-2.125)*152.)+.213*bell((r-1.16)*76.);
+    return f*grooves;
+}
+float3 art(float2 p,float2 uv) {
+    float4 ic=field(uv);
+    float2 mouse=hand.xy*hand.z;
+    float3 col=backgroundTex.SampleLevel(borderSamp,(p-.017*mouse+ic.xy*.02)/float2(2.24*extras[4].x,-1.26)+.5,.13).rgb;
+    float size=.325*min(1.,A/1.49);
+    float2 c=float2(.083*A,.01)+mouse*.048;
+    float2 q=rot((p-c)/size,.369+.06*sin(T*.084));
+    float v=.243+.08*mouse.y+.018*sin(T*.18);
+    float3 normal=float3(0,sqrt(1-v*v),v);
+    float3 sun=normalize(float3(-.917+.18*mouse.x,.39+mouse.y*.36,.092+.067*sin(T*.18)));
+    float r=length(q);
+    float3 air=choose(float3(.16,.71,1.),float3(1.,.51,.21),float3(.48,.97,.71));
+    float3 gold=choose(float3(1,.74,.57),float3(.54,.51,.92),float3(.81,.8,.42));
+    float3 body=choose(float3(.082,.22,.52),float3(.6,.129,.066),float3(.024,.37,.31));
+    float3 gleam=choose(float3(.65,.94,1.),float3(.98,.88,.53),float3(.87,1.,.7));
+    float inc=dot(q/max(.0001,r),sun.xy);
+    float z=sqrt(saturate(1-r*r));
+    float3 surf=float3(q,z);
+    float impact=max(dot(surf,sun),0.);
+    float lit=saturate(inc+.26);
+    col+=air*(.51*exp2(-abs(1-r)*29.)+.28*exp2(-abs(1-r)*6.))*lit;
+    float ringZ=-q.y*normal.y/normal.z;
+    float3 disk=float3(q,ringZ);
+    float rr=length(disk);
+    float cast=-dot(surf,normal)/dot(sun,normal);
+    float shadow=cast>0.?ring(length(surf+cast*sun)):0;
+    [branch]if(r<1.005) {
+        float lat=dot(surf,normal);
+        float lon=atan2(q.x,z*normal.y-q.y*normal.z);
+        float2 flow=float2(lon-T*.054+.21*sin(lat*6.+1.2),lat);
+        float hurricane=bell(length((flow-float2(-.64,-.25))*float2(2.8,12.)));
+        float2 turbulence=noise2(flow*float2(3.2,8.7)+T*.039);
+        float y=lat+.021*(turbulence.x-.5)+.013*(noise(flow*24)-.5)+.042*hurricane;
+        float stripes=.34+.32*sin(13.*y)+.14*sin(26.*y);
+        float cloud=fbm(float2(y*23.,flow.x*1.72)+turbulence*.78);
+        float detail=rnd4(float2(y*203,flow.x*5)).z;
+        float bands=saturate(stripes+.78*(cloud-.416)+.18*(detail-.5));
+        float3 rock=lerp(body,gleam,bands*.89);
+        rock=lerp(rock,gold,.42*bell((y+.281)*15.)+.55*bell((y-.41)*21.));
+        float3 globe=rock*(.057+pow(abs(impact),.67)*1.12*(1.-shadow*.82));
+        globe+=air*(.041+.68*lit)*pow(abs(1.-z),2.1);
+        globe+=.69*lit*gleam*pow(abs(1.-z),7.4);
+        globe+=float3(.004,.006,.02);
+        col=lerp(col,globe,cut(r-1.,PX/size));
+    }
+    if(rr<2.17 && rr>1.12 && (r>1||ringZ>z)){
+        float occlusion=dot(sun,disk)<0.?smoothstep(.95,1.08,length(cross(sun,disk))):1.;
+        float3 dust=lerp(gold,gleam,.4+.28*sin(rr*27));
+        col=lerp(col,dust*(.13+.97*occlusion)*(.76+.31*noise(float2(rr*156,3))),ring(rr));
+    }
+    float2 flare=q-sun.xy*1.02;
+    col+=gleam*(.66*bell(length(flare)*9.1)+.26*bell(length(flare)*3.1)+1.2*bell(length(flare)*62.));
+    col+=gleam*.38*bell(dot(flare,float2(-.36,.93))*126)*bell(length(flare)*2.1);
+    float2 mc=float2(-.233*A+.056*cos(T*.123),-.168+.16*sin(T*.123))+mouse*.084;
+    float2 u=(p-mc)/(.067*min(1.,A/1.49));
+    float m=length(u);
+    if(m<1.09){
+        float3 n=float3(u,sqrt(saturate(1.-m*m)));
+        float s=dot(n,normalize(float3(-.48,.813,-.15)));
+        float stone=fbm(float2(atan2(n.x,n.z)+.032*T,n.y)*7.4);
+        float3 moon=(.073+.86*max(0,s))*(lerp(float3(.41,.37,.43),gleam,stone)+.08*stone);
+        col=lerp(col,moon,cut(m-1,PX/.064));
+    }
+    float sparkle=starGrid(p-ic.xy*.036-.016*mouse,18,.27,.021,3.8)*(.65+.37*sin(T*2.7+floor(18*p.x)));
+    col+=sparkle*gleam*step(1.09,r)*step(1.08,m);
+    return col*(1.-dot2(uv-.5)*.51)*(1.-ic.w*.48);
+}

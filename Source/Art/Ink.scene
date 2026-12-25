@@ -1,0 +1,41 @@
+// Drifting petals and migrating birds over the generated ink painting.
+float3 art(float2 p,float2 uv) {
+    float2 m=hand.xy*hand.z;
+    float4 ic=field(uv);
+    float2 q=p-m*.019;
+    float2 xy=q/float2(2.12*extras[4].x,-1.1925)+.5;
+    float3 col=backgroundTex.SampleLevel(borderSamp,xy,max(0.,log2(925./frame.y))).rgb;
+    float mist=noise(q*float2(5,27)-float2(T*.15,0))*.66+noise(q*float2(11,49)-float2(.21*T,0))*.34;
+    float drift=.26*bell((q.y+.087)*13.)+.39*bell((q.y+.235)*12.);
+    col=lerp(col,float3(.96,.964,.924),mist*drift);
+    float2 centre=float2(.78-frac(.287+T*.029)*1.71,.132+.036*sin(T*.37));
+    [unroll]for(int j=0;j<9;j++){
+        float f=(float)j;
+        float z=hash(26+f);
+        float2 bird=centre+float2(.040*f,.048*sin(f*1.6)+.019*cos(f+T*.71));
+        float2 v=(q-bird)/(.014+.013*z);
+        float flap=.22+.39*sin(T*3.4+f*3.5);
+        float d=segDist(float2(abs(v.x),v.y),0,float2(.45,flap));
+        d=min(d,segDist(float2(abs(v.x),v.y),float2(.45,flap),float2(1.,flap*.93-.04)));
+        col=lerp(col,float3(.096,.117,.13),.79*cut(d-.042,PX*33));
+    }
+    [unroll]for(int k=0;k<3;k++){
+        float z=k*.43;
+        float2 d=p-hand.xy;float power=bell(length(d)*4.1)*hand.z;
+        float2 part=p*.91+float2(.036+.021*z,.038+.029*z)*T;
+        part.x+=.051*sin(6.7*p.y+T*.49+z*4.4);
+        part.y+=.038*cos(p.x*7.7+T*.73+z*5.2);
+        part+=rot(d,.67)*power*.62+ic.xy*.044;
+        float2 cells=part*(3.46+z*1.29)+k*57;
+        float4 rnd=rnd4(floor(cells));
+        float2 v=rot(frac(cells)-.5-(rnd.xy-.5)*.81,rnd.w*7.+T*(1.+rnd.z));
+        v*=float2(1.71+.55*cos(T*2.+7*rnd.y),1.);
+        float sz=.016+.026*rnd.z+.008*z;
+        float dd=length(v)-sz;
+        float3 tint=lerp(float3(.65,.097,.142),float3(1,.58,.58),rnd.y);
+        col=lerp(col,tint,cut(dd,.006+.003*z)*step(.39,rnd.w)*(.61+z*.41));
+    }
+    col+=.036*(rnd4(floor(xy*frame.xy)).g-.5);
+    col=choose(col,float3(.98,.85,.67)*col+float3(.041,.016,.01),float3(.09,.15,.25)*col.b+float3(.92,.56,.2)*saturate(col.r-col.g));
+    return col*(1.-dot2(uv-.5)*.19)*(1.-ic.w*.35);
+}

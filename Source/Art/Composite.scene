@@ -1,0 +1,9 @@
+#define COMPOSITING 1
+#define OUTPUT_MASK backgroundTex.SampleLevel(borderSamp,uv,0).a
+// Optional post-processing. Intentionally bypassed when there is no event or extra effect.
+float3 art(float2 p,float2 uv){
+    float3 col=surface(p);
+    [branch] if(extras[5].x>.5)col=effect(col,p,uv);
+    [branch] if(extras[5].w>.5)col=arrival(col,p,uv);
+    return col;
+}

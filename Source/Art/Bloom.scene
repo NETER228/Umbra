@@ -1,0 +1,22 @@
+float3 art(float2 p,float2 uv){
+    float4 desk=field(uv);
+    float2 sampleUv=uv+desk.xy*float2(.009/A,-.009);
+    float4 here=backgroundTex.SampleLevel(borderSamp,sampleUv,0);
+    float3 top=choose(float3(.599,.807,.918),float3(.027,.061,.16),float3(.91,.858,.99));
+    float3 bottom=choose(float3(.87,.899,.996),float3(.002,.006,.029),float3(.988,.961,.99));
+    float3 bg=lerp(top,bottom,uv.y)+.034*bell(length(p-.32)*1.62);
+    float3 c=bg;
+    [branch]if(here.a<.993){
+        float occlusion=0;
+        float phaseQ=hash2(floor(uv*frame.xy))*6.28;
+        [unroll]for(int i=0;i<12;i++){
+            float r=.005+.065*frac(i*.292);
+            float2 d=unitv(i*2.4+phaseQ);
+            float z=backgroundTex.SampleLevel(borderSamp,sampleUv+d*r*float2(1./A,1),0).a;
+            occlusion+=smoothstep(.007,.062,here.a-z)*(1.-smoothstep(.69,.79,here.a));
+        }
+        c=here.rgb*(1.-occlusion*.031);
+        c=lerp(c,bg,smoothstep(.90,1.,here.a));
+    }
+    return c*(1.-desk.w*.16);
+}

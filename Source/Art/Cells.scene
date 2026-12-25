@@ -1,0 +1,59 @@
+// Hexagonal switches on a translucent bed. The desktop field lowers
+// individual caps. Ripples and travelling light show through the seams.
+float2 cell(float2 p) {
+    const float2 pitch=float2(1.,1.73205081);
+    float2 a=p-pitch*floor(p/pitch+.5);
+    float2 b=p-pitch*(floor(p/pitch)+.5);
+    return dot2(a)<dot2(b)?a:b;
+}
+float hex(float2 u){float2 a=abs(u);return max(a.x,dot(a,float2(.5,.8660254)));}
+float3 art(float2 p,float2 uv) {
+    const float pitch=.044;
+    float2 local=cell(p/pitch);
+    float2 centre=p-local*pitch;
+    float4 f=field(uvFor(centre));
+    float brightness=noise(centre*4.3+float2(-T*.22,T*.034));
+    float d=length(hand.xy-centre);
+    float hover=bell(d*7.)*hand.z;
+    float rad=length(centre-float2(.36*cos(.42*T),.23*sin(.55*T)));
+    float pulse=bell((rad-.27-.14*sin(.56*T))*13);
+    float glow=pow(saturate(brightness),4.)*.52+pulse*.57;
+    float spread=0;
+    [unroll]for(int j=0;j<8;j++){
+        float4 w=wakes[j];
+        spread+=w.w*bell((length(w.xy-centre)-w.z*.21)*24.)/(1.+w.z*2.9);
+    }
+    float energy=saturate(glow+hover*.96+spread*.71+f.w*.88);
+    float pressure=saturate(hover+.39*spread+f.w+glow*.19);
+    float2 u=local+float2(0,pressure*.082);
+    float shape=hex(u);
+    float cap=.446-pressure*.058;
+    float px=PX/pitch*.76;
+    float tint=hash2(round(centre/pitch*2.));
+    float3 accent=choose(float3(1,.36,.078),float3(.025,.61,1),float3(.93,.048,.52));
+    float3 bright=choose(float3(1,.84,.48),float3(.52,1,1.),float3(.73,.41,1.));
+    float3 light=lerp(accent,bright,energy*energy);
+    float seam=hex(local)-.5;
+    float3 bed=light*(.027+.53*energy+1.24*energy*energy);
+    bed*=.47+.53*bell(seam*28.);
+    float3 col=bed+light*.24*bell(seam*12.)*energy;
+    float side=cut(shape-cap-.024,px);
+    float3 carbon=float3(.047,.054,.072);
+    float3 steel=float3(.158,.174,.198);
+    float shade=.42+.42*u.y-.16*u.x+.28*(tint-.5);
+    float3 face=lerp(carbon,steel,shade*.83);
+    float edgeLight=dot(normalize(u+.0001),float2(-.37,.93));
+    float3 rim=lerp(float3(.018,.021,.029),float3(.36,.39,.45),saturate(edgeLight));
+    float3 coat=lerp(rim,.15*rim+light*.061,pressure);
+    face=lerp(face,coat,smoothstep(cap-.057,cap-.016,shape));
+    face+=light*(.068*energy+.24*energy*energy);
+    face+=light*bell((shape-cap+.014)*42.)*.52*energy;
+    float led=step(.73,tint);
+    face+=light*bell(length(u)*11.)*led*energy*.91;
+    face+=.014*(rnd4(floor(p*1134.)).g-.5);
+    col=lerp(col,carbon*.38+light*energy*.36,side);
+    col=lerp(col,face,cut(shape-cap,px));
+    col+=.062*light*hover+.096*light*spread;
+    col*=.79+.21*bell(length(p-.3*hand.xy*hand.z)*1.6);
+    return col*(1.-dot2(uv-.5)*.49)*(1.-field(uv).w*.41);
+}

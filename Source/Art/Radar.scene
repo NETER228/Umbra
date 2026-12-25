@@ -1,0 +1,107 @@
+// Bathymetry, engraved polar scale and a rotating phosphor trace.
+float4 bake(float4 sv:SV_Position):SV_Target{
+    float2 p=pos(sv.xy/frame.xy);
+    float2 warp=noise2(p*3.+38.);
+    float z=fine(p*3.92+.83*warp+float2(12.,37.));
+    z+=.132*sin(9.*p.x+sin(7.*p.y))+.058*warp.y;
+    float sea=z-.614;
+    float aaW=clamp(fwidth(sea),.0008,.037);
+    float coast=cut(abs(sea)-.0026,aaW);
+    float contour=1.-smoothstep(.004,.004+aaW,abs(frac(sea*18+.5)-.5)/18.);
+    float shallow=cut(-sea,.005);
+    float shore=bell(sea*12.7);
+    float terrain=.024+shallow*(.022+z*.143)+(contour*.142*shore+.21*coast)+shore*.033;
+    return float4(terrain,shore,shallow,z);
+}
+float mark(float d,float w){return cut(abs(d)-w,PX*.76);}
+float number(float2 q,int digit){
+    float2 a=abs(q);
+    float3 hs=1.-smoothstep(.065,.22,abs(q.y+float3(-.84,0,.84)));
+    float bars=step(a.x,.409);
+    float sides=step(abs(a.y-.416),.351)*cut(abs(a.x-.475)-.073,.063);
+    float top=digit!=1&&digit!=4;
+    float mid=digit!=0&&digit!=1&&digit!=7;
+    float low=digit!=1&&digit!=4&&digit!=7;
+    float leftUp=digit!=1&&digit!=2&&digit!=3&&digit!=7;
+    float leftLow=digit==0||digit==2||digit==6||digit==8;
+    float rightUp=digit!=5&&digit!=6;
+    float rightLow=digit!=2;
+    return dot(hs,float3(top,mid,low))*bars+sides*(q.y>0?(q.x<0?leftUp:rightUp):(q.x<0?leftLow:rightLow));
+}
+float readout(float2 q,float size,float value){
+    float2 v=q/size;
+    int j=(int)floor(v.x/1.49+.5);
+    if(abs(j)>1||abs(v.y)>1.1)return 0;
+    v.x-=j*1.49;
+    int digit=(int)((uint)floor(value/(j==1?1:j==0?10:100))%10u);
+    return number(v,digit);
+}
+float3 art(float2 p,float2 uv){
+    float scale=min(1.,A/1.07);
+    float2 x=p/scale;
+    float4 ic=field(uv);
+    float3 tone=choose(float3(.102,1,.71),float3(1,.611,.15),float3(.136,.72,1.));
+    float3 lime=lerp(tone,1,.48);
+    float r=length(x);
+    float angle=atan2(x.x,x.y+.0000001);
+    float bearing=frac(angle/TWO_PI+1.);
+    float beam=.132*T+hand.z*(hand.x*.27-hand.y*.14);
+    float delta=frac(beam-bearing);
+    float band=exp2(-delta*15.);
+    float mask=aa(r-.404);
+    float2 move=float2(.012*sin(.16*T),.015*sin(.13*T));
+    float4 terrain=backgroundTex.SampleLevel(borderSamp,uv+move+hand.xy*hand.z*.018,0);
+    float bg=.018+terrain.r*(.48+.85*mask+1.79*mask*band);
+    float2 grid=abs(frac(x*10.+.5)-.5)*.1;
+    float crossMark=mark(min(grid.x,grid.y),.00042);
+    bg+=.059*crossMark+.225*mark(max(grid.x,grid.y),.0014);
+    bg+=.16*mask*mark(min(abs(x.x),abs(x.y)),.00046);
+    bg+=.106*mask*mark(abs(x.x)-abs(x.y),.00049);
+    bg+=.284*mask*mark((frac(10*r+.5)-.5)*.1,.00069);
+    bg+=.112*mask*mark((frac(20*r+.5)-.5)*.05,.00035);
+    bg+=mark(r-.406,.00118)*.73+mark(r-.443,.00064)*.47;
+    float ticks=abs(frac(180.*bearing+.5)-.5);
+    float thick=step(.912,frac(36.*bearing+.957));
+    float major=step(.955,frac(12.*bearing+.978));
+    bg+=cut(ticks-.081,clamp(PX*76.,.04,.21))*step(.412,r)*step(r,.424+.009*thick+.007*major)*.89;
+    if(r>.445&&r<.496){
+        float n=floor(bearing*12+.5);
+        float2 offset=x-float2(sin(n*PI/6),cos(n*PI/6))*.465;
+        bg+=readout(offset,.0098,fmod(n,12.)*30.)*.75;
+    }
+    float sweep=mask*(.394*band+.36*bell(delta*396.))*(.48+terrain.a);
+    bg+=sweep+mask*.123*bell((delta-.51)*58.);
+    float grain=hash2(floor(uv*frame.xy)+floor(T*15));
+    bg+=mask*(.046+.079*band)*grain;
+    float3 col=tone*bg;
+    float travel=frac(T*.317);
+    col+=lime*.153*bell((r-travel*.39)*679.)*(1.-travel);
+    col+=lime*.47*mark(r-.013,.0011)+lime*bell(r*233);
+    [unroll]for(int i=0;i<6;i++){
+        float phase=i*.186+T*.0026*((i%2)*2-1);
+        float2 loc=float2(sin(phase*TWO_PI),cos(phase*TWO_PI))*(.16+.183*hash(i+63));
+        float2 d=x-loc;
+        float falloff=exp2(-frac(beam-phase)*5.3);
+        float echo=bell(length(d)*179.)+.395*bell(length(d)*42.);
+        col+=lime*echo*(.23+1.94*falloff);
+        col+=tone*mark(boxDist(d,float2(.011,.011)),.00067)*(.12+falloff);
+    }
+    float tick=bell((ic.z-.57)*46);
+    float2 pix=ic.xy;
+    float contacts=mark(min(abs(pix.x),abs(pix.y)),.041)*ic.w;
+    col+=lime*(contacts*.81+tick*.81+.18*ic.z)*(.53+.37*cos(T*2.7+angle*4)+band*1.62);
+    float2 cursor=(p-hand.xy)/scale;
+    col+=tone*hand.z*(mark(boxDist(cursor,float2(.038,.038)),.001)+.35*mark(min(abs(cursor.x),abs(cursor.y)),.00053)*mask);
+    float2 hud=p-sign(p)*float2(A*.5-.117,.365);
+    float distance=abs(hud.x);
+    if(distance<.094&&abs(hud.y)<.06&&A>1.3){
+        float val=p.y>0?(p.x>0?frac(beam)*360.:181.+69.*sin(T*.015)):(p.x>0?417.+13.*cos(T*.069):73.+6.*sin(T*.135));
+        float led=readout(hud,.0166,val);
+        col+=lime*(led*.69+mark(hud.y+.032,.00081)*step(distance,.091)*.46);
+        col+=tone*mark(hud.y-.033,.0032)*step(abs(frac(hud.x*113)-.5),.338)*step(hud.x,val*.00045-.085)*.69;
+    }
+    float edge=max(abs(p.x)-A*.5+.036,abs(p.y)+.038-.5);
+    float corners=min(abs(p.x)-A*.5+.036,abs(p.y)+.038-.5);
+    col+=tone*mark(edge,.001)*step(-.043,corners)*.72;
+    return col*(.9+.114*cos(uv.y*frame.y*PI))*(1.-.53*dot2(uv-.5));
+}

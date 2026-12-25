@@ -1,0 +1,133 @@
+// NeTeR's horizon. A tilted plane intersects up to three branches of a bent ray.
+float4 bake(float4 sv:SV_Position):SV_Target {
+    float2 uv=sv.xy/frame.xy;
+    float2 q=(uv-.5)*float2(2.4,-1.35);
+    float2 x=rot(q,.43);
+    float w=fbm(x*4.7+1.6);
+    float cloud=fine(x*float2(3.2,7.1)+float2(1.7,-2.4)+w*1.1);
+    float dust=fine(x*float2(8,19)+cloud*2.9);
+    float light=bell((x.y+.09+.12*sin(x.x*3)+w*.25-.125+cloud*.31-.15)*3.7);
+    float crossLane=bell((x.y-.035+.132*sin(x.x*3)+w*.17-.08+dust*.14-.07)*17);
+    float scatter=pow(saturate(cloud*1.24-.12),2.6)*(1.08-dust*.6);
+    float3 sky=float3(.009,.013,.028)+float3(.024,.031,.061)*w*w;
+    sky+=lerp(float3(.14,.22,.40),float3(.50,.26,.18),smoothstep(.2,.8,dust))*
+        (light*(.34+1.6*scatter)+.16)*scatter*(1-.83*crossLane);
+    float s=starGrid(q,193,.39,.088,16.9)*.45+starGrid(q,73,.27,.046,1)*.84;
+    s+=starGrid(q,29,.28,.033,2)*1.21;
+    float t=starGrid(q,12,.23,.022,5);
+    sky+=lerp(float3(.51,.68,1),float3(1,.79,.53),w)*s*(.5+light)+t*float3(1.1,1.3,1.6);
+    sky+=.027*(rnd4(uv*frame.xy).b-.5)*(.18+light);
+    return float4(sky,1);
+}
+float3 thermal(float energy) {
+    float3 red=choose(float3(1.32,.224,.029),float3(.074,.36,1.2),float3(.46,.018,1.32));
+    float3 gold=choose(float3(1.26,.68,.26),float3(.25,.89,1.35),float3(1.35,.27,.58));
+    float3 hot=choose(float3(1.37,1.26,.99),float3(1.18,1.39,1.5),float3(1.51,1.16,.83));
+    return energy*lerp(lerp(red,gold,smoothstep(.04,1.3,energy)),hot,smoothstep(1.15,3.8,energy));
+}
+// Cross-fade two co-rotating patches before differential rotation winds a
+// filament into sub-pixel noise. Both resets occur at zero patch weight.
+float4 shearPatch(float theta,float logR,float speed,float age){
+    float orb=age*speed;
+    float2 circle=unitv(theta-orb*.47+logR*1.54);
+    float vortex=noise(circle*1.65+logR*4.2+32.7);
+    float flow=noise(circle*6.7+logR*13.+vortex*1.2);
+    return float4(vortex,flow,sin(theta*3-2*orb+logR*3),cos(theta-orb*.72+logR*2.45));
+}
+float4 disc(float u,float phi,float2 dir,float ce,float se,float aaWidth,float time) {
+    float r=rcp(max(.0002,u));
+    float4 result=0;
+    [branch] if(r>=4.8 && r<=47.){
+    float s,c;sincos(phi,s,c);
+    float2 coord=float2(dir.x*s,c*ce-dir.y*s*se);
+    float logR=log(r/5.65);
+    float theta=atan2(coord.y,coord.x);
+    float stamp=(time-5.)/14.;
+    float rate=.84*pow(6/r,1.44);
+    theta-=(time-5.)*.171;
+    float phase0=frac(stamp+.5)-.5,phase1=frac(stamp)-.5;
+    float blend=smoothstep(0.,.5,abs(phase0));
+    float4 track=lerp(shearPatch(theta,logR,rate,phase0*14.+5.),shearPatch(theta,logR,rate,phase1*14.+5.),blend);
+    float vortex=track.x,flow=track.y;
+    float rad=logR+.034*(vortex-.55)+.016*track.z+.014*(flow-.5);
+    float2 st=float2(rad*75,track.w*3.1+vortex*1.84+flow*.42+T*.039);
+    float4 a=rnd4(st*float2(.23,1));
+    float4 b=rnd4(st*float2(1.,1.4)+vortex*.81);
+    float4 d=rnd4(float2(rad*230,sin(theta-rate*5.+logR*2.2)*5.5)+b.r*.75);
+    float g=.48*a.r+.34*b.g+.18*d.b;
+    float rings=pow(saturate((g-.15)*1.68),2.05);
+    float fineRings=.5+.5*cos(rad*710+vortex*2+a.z*3);
+    float strand=bell((frac(rad*30+.032*b.r+sin(theta-rate*5.)*.017)-.5)*7.);
+    float filament=(.21+1.02*rings+.17*b.x+.14*strand+.065*fineRings)*(.69+.58*flow);
+    filament=lerp(filament,.82,.53*smoothstep(.15,.43,aaWidth));
+    float hot=exp2(-max(0.,rad)*3.1);
+    float envelope=smoothstep(5.03,6.26,r)*(1-smoothstep(13,44,r));
+    float doppler=pow(abs(1.0+.39*coord.x*ce*sqrt(6/r)),2.05);
+    float depth=(.22+1.86*hot+.90*bell((rad-.16)*9)+.34*bell((rad-.31)*10.))
+               *filament*doppler;
+    depth*=1-.94*smoothstep(8.,32.,r);
+    float opacity=saturate(envelope*(1.38-.81*smoothstep(8.,26.,r))*(.85+.32*filament));
+    float3 col=thermal(depth)*opacity;
+    result=float4(col,opacity);
+    }
+    return result;
+}
+float3 art(float2 p,float2 uv) {
+    float4 icon=field(uv);
+    float2 view=hand.xy*hand.z;
+    float4 camera=extras[0].x>0.?extras[0]:float4(1.,.10471976,.08726646,.021);
+    float2 centre=float2(camera.w*A,extras[0].x>0.?extras[1].x:.012)+view*float2(.023,.026);
+    float angle=camera.y-.029*view.x-.013*sin(T*.082);
+    float2 q=rot(p-centre,-angle);
+    float radius=.193*min(1.,A/1.26)*camera.x;
+    float r=length(q)+.000001;
+    float2 dir=q/r;
+    float b=r/radius;
+    float tilt=max(.023,camera.z+.051*view.y+.009*sin(.135*T));
+    float se=sin(tilt),ce=cos(tilt);
+    float phi=atan2(se,-dir.y*ce);
+    float2 lut=float2(.30+.255*sign(b-1.)*sqrt(abs(b-1.)),phi/PI);
+    lut=(lut*float2(1535,319)+.5)/float2(1536,320);
+    float4 ray=lensTex.SampleLevel(borderSamp,lut,0);
+    float2 dirS=rot(dir,angle);
+    float deflect=ray.w-PI;
+    float2 lensed=centre+dirS*(r-.45*sin(deflect)*min(1.,2.2/b))-.015*view;
+    lensed+=icon.xy*.009;
+    float2 skyUV=lensed/(float2(2.4,-1.35)*max(1.,A/1.96))+.5+float2(.007*sin(T*.034),.006*cos(T*.042));
+    float3 stars=backgroundTex.SampleLevel(borderSamp,skyUV,clamp(-log2(max(.01,b-1))-.8,0,4.)).rgb;
+    float twinkle=starGrid(p+icon.xy*.018-view*.015,15.,.26,.021,1.89)*(.55+.35*sin(T*1.31+floor(p.x*15)*7.));
+    stars+=twinkle*float3(.65,.78,1)*smoothstep(1.1,1.6,b);
+    float3 tint=choose(float3(1.,.388,.088),float3(.12,.53,1.),float3(.79,.13,1.));
+    stars=lerp(stars,stars.bgr,.13*PALETTE);
+    float vis=smoothstep(-PX/radius,PX/radius,b-1.);
+    float3 col=stars*vis*(.7+.3*smoothstep(1.12,2.1,b));
+    float radial=abs(b-1.);
+    float hotSide=.8+.36*dir.x*saturate(b);
+    float glow=exp2(-radial*2.36)*.156+exp2(-radial*9.)*.259;
+    glow*=vis*(.61+.62*hotSide);
+    float axis=abs(q.y+radius*tilt*1.25)/radius;
+    float band=exp2(-axis*4.85)*.52+exp2(-axis*18.4)*.49;
+    float flare=band*exp2(-abs(q.x)/radius*.33)*(.68+.33*dir.x*saturate(b));
+    col+=tint*(glow+flare*.66)*(vis+.008);
+    float critical=(b-1.002)*radius;
+    float3 rim=(1.94*bell(critical/(PX*.87+.00044))+.6*bell(critical/.0032)+.18*bell(critical/.013))*hotSide*lerp(tint,1.,.32);
+    col+=rim;
+    float aaWidth=PX/(radius*max(.007,abs(b-1)));
+    float4 tail=disc(ray.z,phi+TWO_PI,dir,ce,se,aaWidth,T);
+    float4 back=disc(ray.y,phi+PI,dir,ce,se,aaWidth,T);
+    float4 front=disc(ray.x,phi,dir,ce,se,0.,T);
+    col=col*(1.-tail.a*.92)+tail.rgb*.83;
+    col=col*(1.-back.a*.91)+back.rgb*.71;
+    col=col*(1.-front.a*.97)+front.rgb;
+    float scatter=exp2(-abs(b-1.29)*5)*.215*vis+flare*.69;
+    col+=tint*(scatter+bell(critical/.006)*.08);
+    col+=tint*exp2(-axis*46-abs(q.x)*1.8)*.21;
+    col+=.31*lerp(tint,1.,.53)*bell((q.y/radius+tilt*.92)*32.)*exp2(-abs(q.x)*4.);
+    col+=float3(.001,.002,.006);
+    col=1-exp2(-max(0,col)*1.37);
+    col=pow(saturate(col),.94);
+    float vig=1-.28*dot2((uv-.5)*1.4);
+    col*=vig;
+    col+=tint*.099*bell((icon.z-.641)*27)*(.55+.45*dot(icon.xy,unitv(T*1.16+12*p.y)));
+    return col*(1.-.32*icon.w);
+}

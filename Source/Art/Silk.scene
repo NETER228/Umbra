@@ -1,0 +1,57 @@
+// Iridecent sheets. Each fold is shaded by a travelling highlight along its normal.
+float3 spectrum(float phaseShift){
+    float3 lo=choose(float3(.102,.068,.37),float3(.025,.236,.196),float3(.39,.028,.09));
+    float3 mid=choose(float3(.38,.14,.93),float3(.08,.57,.53),float3(.91,.093,.37));
+    float3 hi=choose(float3(.045,.76,1),float3(.78,1,.41),float3(1,.643,.14));
+    return gradient3(.5+.5*sin(phaseShift),lo,mid,hi);
+}
+float3 ribbon(float2 p,float off,float t,float layer, inout float3 backdrop) {
+    float x=p.x;
+    float phi=x*2.7+t*.27+off;
+    float psi=x*5.7-t*.19+off*1.72;
+    float twist=sin(phi+.7*sin(psi*.85)+.32*sin(off+t*.54));
+    float bend=.176*sin(phi+.39*cos(psi))+.066*sin(psi+t*.24)+.037*cos(x*8.15+t*.53);
+    float mid=bend+(layer-1.42)*.107;
+    float span=.205*twist+.034*cos(psi*.9+t*.23);
+    float h=(p.y-mid);
+    float height=abs(span)+.002;
+    float y=h/height;
+    float edge=abs(y)-1;
+    float aspect=sign(span)*clamp(y,-1,1);
+    float s=asin(clamp(aspect,-1.,1.));
+    float2 norm=float2(aspect,cos(s));
+    float gradient=dot(norm,unitv(t*.14+x*1.66+off+1.23));
+    float glint=bell((gradient-.89)*14.4)+.44*bell((gradient+.81)*9.4);
+    float shade=.038+.26*sq(.5+.5*sin(s*2.5+x*4+off))+.22*pow(abs(aspect),5.);
+    float streak=sin(s*118+x*4.4)+.57*sin(s*54-x*2.45)+.39*sin(s*211+t*.53);
+    float shine=.4+.6*sq(sin(x*2.53+off+t*.24));
+    float3 color=spectrum(phi*.6+s*1.61+off*.66);
+    float3 pearl=lerp(color,1,.42+.45*glint);
+    float3 sheet=color*shade*(.8+.16*streak)+pearl*(.82*glint+.032*streak)*shine;
+    float3 fringe=spectrum(psi*.28-aspect*2+t*.13);
+    float aaWidth=PX/height;
+    float surface=cut(edge,aaWidth);
+    float3 glow=fringe*exp2(-abs(abs(h)-height)*53.)*(.07+.15*shine);
+    glow+=lerp(fringe,1,.39)*bell((abs(h)-height)/(PX*.93+.0004))*.65*shine;
+    float3 behind=backdrop;
+    backdrop=lerp(behind,behind*(.32-.19*glint)+sheet,surface)+glow;
+    return backdrop;
+}
+float3 art(float2 p,float2 uv) {
+    float4 ic=field(uv);
+    float2 d=p-hand.xy;
+    float pull=bell(length(d)*3.65)*hand.z;
+    float2 q=p+ic.xy*.036-.38*d*pull;
+    q+=.011*ripples(q,.17,113);
+    q=rot(q,-.245+.13*hand.x*hand.z);
+    q*=.94*min(1.11,1.94/A);
+    q.y+=.083*sin(q.x*4+T*.26);
+    float3 col=float3(.009,.009,.028)+spectrum(q.x*2.2+T*.081)*.14*bell(length(q+float2(.21,-.13))*1.89);
+    ribbon(q,.84,T,3,col);
+    ribbon(q+float2(.01,-.014),2.7,T+1.32,2,col);
+    ribbon(q-.035*hand.xy*hand.z,1.26,T-2.7,1,col);
+    ribbon(q*1.08+float2(-.18,.06)-.031*hand.xy*hand.z,3.54,T*.84,0,col);
+    col+=.081*spectrum(p.x*3+T*.26)*pull;
+    col=1-exp2(-max(col,0)*1.71);
+    return col*(1.-dot2(uv-.5)*.49)*(1.-ic.w*.57);
+}

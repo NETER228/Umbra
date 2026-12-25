@@ -1,0 +1,116 @@
+// Drifting bells. The radial canals follow a rounded translucent cap.
+// A phase-delayed wave runs from the bell rim down every trailing filament.
+float3 animal(float3 water,float2 pointIn,float2 center,float size,float tilt,float seed,float detail){
+    float t=T*(1.46+.43*seed)+seed*31.04;
+    float beat=sin(t+.52*cos(t));
+    float2 drift=float2(.066*sin(.146*T+seed*14.),.039*sin(T*.21+seed*4.2)-.009*cos(t));
+    float2 a=rot(pointIn-center-drift,tilt+.105*sin(.13*T+seed*6.))/size;
+    float3 waterOut=water;
+    [branch]if(abs(a.x)<2.06&&a.y<1.64&&a.y> -4.7){
+    float3 blue=choose(float3(.061,.464,1),float3(.39,.091,.93),float3(.961,.217,.34));
+    float3 light=choose(float3(.115,1,.974),float3(1,.38,.841),float3(1,.59,.19));
+    float3 silk=lerp(light,1,.61);
+    float px=PX/size;
+    float3 c=water;
+    float glow=bell(length(a*float2(1.34,1.72)));
+    c+=blue*.136*glow;
+    float capWidth=.963+.119*beat;
+    float len=.86-.078*beat;
+    float d=max(0.,-a.y);
+    float impulse=sin(t-d*1.52);
+    float2 q=a;
+    q.x+=.12*d*sin(.17*T+seed*26+d*.86)+.052*impulse*d;
+    float tailFade=1.-smoothstep(1.09,4.27,d);
+    float mask=(1.-smoothstep(-.06,.22,q.y))*(1.-smoothstep(1.55,2.035,abs(a.x)));
+    [branch]if(q.y<.22){
+        float strands=0,spines=0;
+        [unroll]for(int n=0;n<16;n++){
+            float u=n*2.399+seed;
+            float radius=.77+.13*cos(u);
+            float wave=u*12.7+T*.97-d*2.22;
+            float x=sin(u)*radius*(.943+.13*sin(t-d*1.68));
+            x+=.073*sin(wave)+.038*sin(wave*1.79)+.053*d*cos(wave*.56);
+            float w=abs(q.x-x);
+            float fade=saturate((1.69+hash(n+seed)*2.67-d)*2.49);
+            float rnd=.5+.46*cos(n*7.9);
+            strands+=(cut(w-.0029-.0035*rnd,px)*.46+.08*bell(w*44))*fade*(.37+.66*rnd);
+            spines+=bell(w*26.)*fade*.096;
+        }
+        c+=mask*(.84*strands*silk+spines*light)*tailFade;
+        [unroll]for(int j=0;j<4;j++){
+            float phase=j*1.68+seed*7.8;
+            float spin=phase+d*3.48-.79*T;
+            float w=.124+.041*sin(phase+d*4.3);
+            float reach=(1.-smoothstep(1.,2.34+.67*sin(phase),d));
+            float x=.36*sin(phase)+sin(spin)*(.08+.059*d)+.052*sin(spin*1.62);
+            float y=q.x-x;
+            float curl=sin((28+4.*sin(phase))*d+phase+5*y+sin((11.+2.*j)*d)*3.3+T*.62);
+            float wave=.32*cos(23*y+phase+10*d)+.29*sin((29.+6.*sin(phase))*d+phase);
+            float lace=abs(y+.033*curl+.028*sin(44*d+spin));
+            float stripe=abs(lace-w*(.71+.30*wave+.24*curl)*(.28+.72*reach));
+            float vel=bell(stripe*68)*.53+bell(stripe*18)*.22+bell(y*9.)*.18;
+            float bar=pow(saturate(.49+.51*sin(89.*lace+22.*d+wave*4.+spin)),6.);
+            c+=lerp(blue,light,.57+.38*cos(spin))*(vel+.28*bar*bell(y*7))*mask*reach*.95;
+        }
+    }
+    float2 n=q/float2(capWidth,len);
+    float bottom=.072*cos(7*n.x+seed)+.061*sin(15*n.x+t*.43)+.028*sin(30*n.x-.51*t);
+    float lip=.12*sqrt(saturate(1.-n.x*n.x));
+    float trim=n.y-bottom;
+    float radial=length(n*float2(1.,1.-.057*sin(n.x*4.+seed)));
+    float open=1.-smoothstep(.77,1.06,abs(n.x));
+    float shape=max(radial-1.,-trim-lip);
+    float edge=aa(shape*size);
+    [branch]if(radial<1.48&&trim>-.42){
+        float z=sqrt(saturate(1.-radial*radial));
+        float angle=atan2(n.x,z+.0001);
+        float a1=17.*angle+.36*sin(n.y*4.+angle*1.6)+.19*beat;
+        float ribs=pow(abs(cos(a1*.5)),17.);
+        float canals=pow(abs(cos(a1*2.19+.28*sin(n.y*17))),22);
+        float caustic=noise(n*float2(27,18)+T*.34);
+        float points=starGrid(float2(angle,n.y),28.,.62,.09,seed*43);
+        float cell=bell((radial-.83)*9.4)*(.16+.48*caustic);
+        float muscle=bell((n.y-.196-.069*sin(n.x*11.+t*.67))*9)*bell(n.x*1.75);
+        float top=bell(length((n-float2(-.21,.704))*float2(2.4,6.1)));
+        float thickness=1.-z;
+        float3 tissue=blue*(.13+.41*thickness+cell)+light*(.27*ribs+.079*canals+.26*muscle+.24*top);
+        tissue+=silk*(.082*caustic+.28*thickness*thickness+.085*top);
+        float bright=bell((radial-.966)*29.)*smoothstep(.05,.4,n.y);
+        tissue+=silk*(.61*bright+points*.42);
+        float ring=bell((trim+lip)*32.)+.52*bell((trim-lip)*47.);
+        float beads=pow(abs(cos(n.x*48.+n.y*6.)),6.);
+        tissue+=light*open*(.25+.94*beads+caustic*.48)*bell((trim+.073)*12.);
+        c=lerp(c,c*.48+tissue,edge);
+        c+=open*ring*silk*(.43+.58*beads);
+        c+=blue*.18*bell((radial-1.)*8.6)*saturate(1.+trim*3.);
+    }
+    waterOut=lerp(water,c,detail);
+    }
+    return waterOut;
+}
+float3 art(float2 p,float2 uv){
+    float4 ic=field(uv);
+    float2 m=hand.xy*hand.z;
+    float3 sea=choose(float3(.012,.311,.416),float3(.074,.131,.396),float3(.068,.27,.39));
+    float3 shineColor=choose(float3(.144,.879,1.),float3(.772,.45,1.),float3(1.,.51,.34));
+    float lightRay=(p.x+.27)/(1.46-p.y);
+    float water=fbm(float2(lightRay*13.+T*.048,.103*T));
+    float haze=bell(length((p-float2(-.34,.739))*float2(.94,1.23)));
+    float3 c=float3(.003,.008,.036)+sea*haze*(.49+.76*water);
+    c+=sea*pow(saturate(water),6.)*.92;
+    float2 q=p+m*.023-.009*ic.xy;
+    c=animal(c,q,float2(-.673,.251),.069,.21,.03,.19);
+    c=animal(c,q,float2(.67,-.115),.09,-.36,.81,.21);
+    c=animal(c,q,float2(.38,.343),.059,.44,.61,.27);
+    c+=shineColor*starGrid(q-float2(T*.002,T*.006),32.,.58,.05,12.37)*.37;
+    c=animal(c,p+.037*m,float2(-.392,.023),.104,.48,.305,.66);
+    c=animal(c,p+.053*m,float2(.396,.097),.118,-.42,.84,.83);
+    c=animal(c,p+.082*m,float2(.033,.131),.198,.174,.47,1.16);
+    c+=shineColor*.7*starGrid(p+.039*ic.xy-float2(.013*sin(T*.11),T*.019),13.,.34,.035,3)*(.57+.36*sin(T*.7+12.*p.y));
+    c+=shineColor*.21*starGrid(p+.062*ic.xy-float2(-.016*sin(T*.36),T*.028),6.2,.19,.083,47.);
+    float mouse=hand.z*bell(length(p-hand.xy)*4.7);
+    c+=mouse*(c*.82+shineColor*.179);
+    c*=1.-ic.w*.47;
+    c+=.11*shineColor*bell((ic.z-.65)*17.)*(.63+.45*cos(T*2.+p.y*21));
+    return (1.-exp2(-c*1.56))*(1.-dot2(uv-.5)*.49);
+}

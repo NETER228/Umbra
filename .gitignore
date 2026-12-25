@@ -1,0 +1,17 @@
+*.exe
+*.dll
+*.pdb
+*.cso
+*.bak
+*.log
+*.zip
+*.user
+.vs/
+bin/
+obj/
+.env*
+*.ini
+*.key
+*.pem
+Thumbs.db
+Desktop.ini

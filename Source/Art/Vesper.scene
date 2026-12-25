@@ -1,0 +1,53 @@
+// Sunlight through the stained glass, projected onto dark stone slabs.
+float3 nave(float2 p,float lod){
+    return backgroundTex.SampleLevel(borderSamp,p/float2(1.777778*extras[4].x,-1.)+.5,lod).rgb;
+}
+float3 art(float2 p,float2 uv){
+    float2 m=hand.xy*hand.z;
+    float4 ic=field(uv);
+    float2 q=p+float2(.009*sin(T*.087),.005*cos(T*.114))+.019*m;
+    float floorLine=q.y+.2827;
+    bool floorTile=floorLine<0;
+    float2 samplePoint=q;
+    float diffuse=0.;
+    float grout=0.;
+    if(floorTile){
+        float depth=-floorLine;
+        float z=1./(.221+depth);
+        float2 stone=float2(q.x*z*1.41,z*2.7);
+        float2 seam=abs(frac(stone+.5)-.5);
+        grout=cut(min(seam.x,seam.y)-.006,.007);
+        float2 warp=noise2(stone*float2(26.,5.))-.5;
+        samplePoint.y=-.2827+depth*3.48;
+        samplePoint.x*=1.-.031*depth;
+        samplePoint+=warp*float2(.003,.012);
+        diffuse=1.5+depth*8.4;
+    }
+    float3 glass=nave(samplePoint,max(diffuse,log2(max(.61,PX*840))));
+    float3 glow=nave(samplePoint,3.8+diffuse*.35)*.24+nave(samplePoint,5.7+diffuse*.15)*.37+nave(samplePoint,7.23)*.39;
+    float shadow=fbm(samplePoint*31.)-.5;
+    float flicker=.8+.23*sin(T*.5+q.x*4.+.72*sin(T*.17));
+    float3 c=glass*(.84+shadow*.17);
+    c+=pow(saturate(glow),1.72)*float3(.61,.96,1.17)*(.41+.6*flicker);
+    float2 ray=float2(q.x-.43*q.y+.24*m.x,.476-q.y);
+    float s=.24+.171*sin(T*.146)+.52*m.x;
+    float u=ray.x+(.274-q.y)*s;
+    float stripes=noise(float2(u*44.,T*.079))*.38+noise(float2(u*13.7,T*.135))*.62;
+    float shafts=.77*bell((u-.134)*17.)+.83*bell((u-.449)*11.)+.53*bell((u+.472)*10.)+.65*bell((u+.067)*25.);
+    shafts*=stripes*stripes*smoothstep(-.46,.162,q.y)*(1.-smoothstep(.225,.52,q.y));
+    c+=float3(1.,.353,.197)*shafts;
+    c+=float3(1,.17,.126)*bell(length((q-float2(.08,.182))*float2(2.6,2.1)))*.061;
+    if(floorTile){
+        c*=float3(.664,.53,.73)*(.71+.31*noise(samplePoint*float2(251.,44.)))*(1.-grout*.57);
+        c+=.079*glow;
+    }
+    float2 dust=p+float2(.006*T,-.009*T)+ic.xy*.026;
+    float flecks=starGrid(dust,25.,.36,.043,28.)+starGrid(dust+float2(.012*cos(T*.29),.014*T),10.,.21,.04,58.);
+    c+=float3(1.,.597,.179)*flecks*(.54+2.7*shafts);
+    c+=float3(1.,.332,.079)*ic.w*(.14+.09*sin(T*2.3+q.x*21));
+    c*=1.-ic.w*.68;
+    if(PALETTE>.5&&PALETTE<1.5)c=c.bgr*float3(.83,1.14,1.14)+float3(.047,.031,0)*c.r;
+    if(PALETTE>1.5)c=float3(c.r,.609*c.r+.39*c.g,.15*c.r+.87*c.b);
+    c*=1.-.83*dot2(uv-.5);
+    return c;
+}

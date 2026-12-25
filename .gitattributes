@@ -1,0 +1,4 @@
+* text=auto
+*.png binary
+*.scene linguist-language=HLSL
+*.hlsli linguist-language=HLSL

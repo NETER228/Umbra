@@ -1,0 +1,110 @@
+// Neon outside, a warm desk lamp and a watchful cat.
+float3 roomAt(float2 q,float lod){
+    return backgroundTex.SampleLevel(borderSamp,(q/float2(1920.,1080.)-.5)/float2(extras[4].x,1)+.5,lod).rgb;
+}
+float smile(float2 p,float width){
+    float d=abs(p.y-(.021*p.x*p.x-2.));
+    return cut(d-width,1.)*cut(abs(p.x)-14.,1.);
+}
+float3 gaze(float3 bg,float2 p,float side){
+    float2 q=p-float2(509+side*54.,633.);
+    float phase=frac((T+.7*sin(.51*T))/5.23);
+    float blink=1.-smoothstep(.007,.023,abs(phase-.69));
+    float open=1.-blink;
+    float2 move=lerp(float2(3.*sin(T*.61),1.32*sin(T*.71)),float2(hand.x*12.,-hand.y*18.),hand.z);
+    float2 b=q/float2(21.,max(.01,open)*21.);
+    float mask=cut(length(b)-1.,.04);
+    float2 iris=(q-move)/float2(9.4+3.*hand.z,20.);
+    float3 amber=lerp(float3(1.,.56,.225),float3(1.,.932,.56),saturate(b.y*.77+.5));
+    amber=lerp(amber,float3(.033,.021,.081),cut(length(iris)-1.,.091));
+    amber+=cut(length(q-move+float2(3,8))-4.6,1.);
+    amber+=.59*cut(length(q-move-float2(4,5))-2.3,.8);
+    bg=lerp(bg,amber,mask*open);
+    bg+=.22*float3(.88,.4,.29)*smile(q,1.31)*blink;
+    return bg;
+}
+float3 display(float2 screen){
+    float2 q=screen/float2(420.,278.);
+    q+=q*.187*dot2(q);
+    float2 v=floor(q*float2(162.,107.))/float2(162.,107.);
+    float3 c=lerp(float3(.083,.041,.271),float3(.91,.329,.67),saturate(v.y*1.63+.639));
+    c+=starGrid(v-float2(T*.013,0.),22.,.4,.109,51.)*.67;
+    float2 d=v-float2(-.047,-.077+.017*sin(T*.39));
+    float r=length(d*float2(1.51,1.));
+    c+=float3(.27,.076,.031)*bell(r*3.4);
+    if(r<.252&&(d.y<.03||frac((d.y+.019*T)*21.)>.351))c=lerp(float3(1.,.99,.53),float3(1.,.291,.36),saturate(.51+d.y*2));
+    float ridge=.104+.061*cos(v.x*9.)+.153*noise(v*float2(17.,0.)+T*.11);
+    if(v.y>ridge)c=float3(.133,.069,.286);
+    if(v.y>.213){
+        float2 water=noise2(v*float2(21.,90.)+float2(0.,2*T));
+        c=lerp(float3(.102,.063,.352),float3(.93,.263,.72),water.y*.54+.59*bell(v.x*9.)*water.x);
+    }
+    return c*(.91+.097*cos(screen.y*PI*.58));
+}
+float3 art(float2 p,float2 uv){
+    float4 icon=field(uv);
+    bool portrait=A<1.24;
+    float scale=portrait?min(1.,A/.55):1.;
+    float2 x=p/scale*float2(1080.,-1080.)+float2(960.,540.);
+    float lod=clamp(log2(1230.*PX*scale),0.,3.);
+    float3 c=roomAt(x,lod);
+    // Fine drifting rain is only visible in the glass panes.
+    float2 monitor=portrait?(x-float2(115,218))/.72:x;
+    float2 cat=portrait?(x-float2(416,376))/.68:x;
+    float2 mug=portrait?(x-float2(514,372))/.69:x;
+    float2 light=portrait?(x-float2(-19,42))/.73:x;
+    float pane=step(244.,x.x)*step(x.x,1509.)*step(28.,x.y)*step(x.y,724.)*(1.-step(871.,x.x)*step(x.x,904.));
+    pane*=1.-step(353.,monitor.y)*step(1017.,monitor.x);
+    pane*=1.-step(521.,cat.y)*step(385.,cat.x)*step(cat.x,777.);
+    pane*=1.-step(1490.,light.x)*step(244.,light.y)*step(light.y,472.);
+    float2 rainQ=rot(p,-.121);
+    float drops=0.;
+    [unroll]for(int k=0;k<2;k++){
+        float2 q=rainQ*float2(114.,8.)*(1.+.49*k);
+        float speed=rnd4(float2(floor(q.x),k)).x;
+        q.y+=T*(3.+3.1*speed)+speed*51.;
+        float4 n=rnd4(floor(q)+71.);
+        float2 h=frac(q)-.5-(n.yz-.5)*.51;
+        drops+=bell(length(h*float2(19.,7.)))*step(.68,n.x);
+    }
+    c+=pane*drops*.33*float3(.58,.68,1.);
+    float roomLight=.54+.46*sin(T*.721+.52*sin(T*.87));
+    c+=pane*.126*roomLight*bell((x.y-510.)*.006)*float3(1.,.448,.236);
+    float2 city=floor(x/float2(12.,16.));
+    float chance=hash2(city);
+    c+=.18*pane*step(.793,chance)*bell((x.y-556.)*.007)*sin(T*1.06+chance*147.)*smoothstep(.45,.85,c.r);
+    float2 screen=monitor-float2(1281.,555.);
+    float mask=cut(boxDist(screen,float2(188.,116.))-24.,1.4);
+    if(mask>0.)c=lerp(c,display(screen),mask);
+    float luminance=.66+.24*sin(T*.77)+.12*sin(T*2.67);
+    c+=float3(.35,.113,.457)*luminance*bell(length(screen*float2(.0036,.0051)))*.32;
+    c+=float3(.137,.047,.09)*bell(length((monitor-float2(1300.,842.))*float2(.003,.011)))*luminance;
+    c+=.052*roomLight*float3(1.,.588,.31)*bell(length((light-float2(1606.,491.))*float2(.0026,.0023)));
+    c=gaze(c,cat,1.);c=gaze(c,cat,-1.);
+    // The tip of the tail curls above the sill.
+    if(cat.x>694.&&cat.x<885.&&cat.y>514.){
+        float2 tail=cat-float2(768.,735.);
+        float bend=-tail.y/158.;
+        float dx=59.*sin(bend*2.6-.256)-8.+27.*bend*sin(1.26*T+bend);
+        float d=abs(tail.x-dx);
+        float m=cut(max(d-19.,max(-tail.y-148.,tail.y-26.)),1.73);
+        float2 tip=tail-float2(59.*sin(.935*2.6-.256)-8.+25.2*sin(1.26*T+.935),-148.);
+        float3 fur=lerp(float3(.102,.08,.173),float3(.226,.132,.231),step(.74,frac(bend*3.))* .66);
+        c=lerp(c,fur,max(m,cut(length(tip)-19.,1.5)));
+    }
+    float2 vapour=(mug-float2(927.,711.))/124.;
+    if(vapour.y<0.&&vapour.y>-1.46){
+        float density=0;
+        [unroll]for(int i=0;i<3;i++){
+            float z=vapour.y*6.+T*1.51+i*2.6;
+            float drift=.103*sin(z)+.099*cos(z*.65)+.097*(i-1)-vapour.y*.05;
+            density+=bell((vapour.x-drift)*20.)*(.54+.41*sin(z));
+        }
+        c+=density*.26*smoothstep(-1.43,-.17,vapour.y)*float3(1.,.874,.734);
+    }
+    c+=starGrid(p-float2(T*.002,T*.006)+icon.xy*.032,12.,.35,.025,67.)*.36*float3(1.,.64,.42);
+    c+=float3(.97,.557,.149)*icon.w*(.115+.068*sin(T*1.7+x.x*.016));
+    if(PALETTE>.5&&PALETTE<1.5)c=c*float3(1.18,.87,.61)+float3(.069,.019,.016);
+    if(PALETTE>1.5)c=lerp(c,c.rbg*float3(.71,1.,1.02),.81)+float3(0.,.042,.016);
+    return c*(1.-.53*dot2(uv-.5))*(1.-.461*icon.w);
+}

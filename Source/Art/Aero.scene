@@ -1,0 +1,147 @@
+// Optimistic glass skyline, rolling hills and thin-film interference.
+float3 spectrum(float a){
+    return .57+.43*cos(float3(0.,2.0944,4.18879)+a);
+}
+float3 tower(float3 sky,float2 p,float width,float height,float curve,float tint){
+    float slope=1.-curve*.38*sq(p.y/height);
+    float x=p.x/(width*slope);
+    float y=p.y/height;
+    float crown=y-1.+.059*curve*x*x;
+    float root=(abs(x)-1.)*width;
+    float bound=max(root,crown*height);
+    float shine=.29+.18*cos(x*3.1+tint)+.28*bell((x+.61)*4.4)+.44*bell((x-.27)*17.);
+    float3 glass=lerp(float3(.018,.489,.72),float3(.998,1.,1.),saturate(shine+.34*y));
+    float bars=cut(abs(frac((x+1.)*8.)-.5)-.026,.061);
+    float lines=cut(abs(frac(p.y*137.)-.5)-.055,.13);
+    glass=lerp(glass,1.,.26*bars+.34*lines+.46*step(.91,abs(x)));
+    glass+=.13*bell(crown*154.);
+    glass=lerp(glass,float3(.917,1.,1.),.43*bell(p.y*18.));
+    float pole=max(abs(p.x)-.001,p.y-height-.019);
+    return lerp(sky,glass,aa(min(pole,bound)));
+}
+float3 skyline(float2 q){
+    float3 zenith=float3(.009,.384,.959);
+    float3 c=gradient3(saturate(.91-q.y*1.94),zenith,float3(.019,.758,1.),float3(.86,.996,1.));
+    float2 s=q-float2(-.567,.314);
+    float len=length(s);
+    c+=float3(.78,1.,1.)*(.54*bell(len*6.8)+.39*bell(len*3.4));
+    float t=atan2(s.y,s.x);
+    c+=.66*bell(len*8.)*pow(abs(cos(6*t)),47.)+1.23*bell(len*28.);
+    float2 uv=q*float2(2.94,8.35);
+    float cloud=fine(uv+4.31);
+    float mass=fine(uv*.74+cloud+float2(67.,18.));
+    float light=smoothstep(.467,.716,mass);
+    float cover=smoothstep(.39,.64,cloud+mass*.36-.103)*(.38+.71*light);
+    c=lerp(c,float3(.92,.994,1.),saturate(cover)*smoothstep(.15,.43,abs(q.x)+.055));
+    float d=length((q-float2(-.182,-.508))*float2(.828,1.));
+    float rainbow=(d-.829)/.069;
+    c=lerp(c,spectrum(rainbow*5.2+.49)*.53+.47,.59*bell(rainbow*1.83));
+    c+=.099*bell(rainbow*.73);
+    float2 city=q+float2(0,.122);
+    float h=bell((q.x-.416)*3.3);
+    [unroll]for(int k=0;k<3;k++){
+        float f=41.-k*11.;
+        float id=floor(q.x*f);
+        float4 n=rnd4(float2(id,k+81));
+        float w=(.19+.23*n.y)/f;
+        float height=.011+(.092*n.x+.097*h*n.z)*(.8+.24*k);
+        float2 local=float2((frac(q.x*f)-.5)/f,city.y);
+        float3 far=tower(c,local,w,height,n.w,n.x*2.7);
+        c=lerp(c,far,.44+.16*k);
+    }
+    c=tower(c,city-float2(.213,0),.033,.16,.44,1.);
+    c=tower(c,city-float2(.328,0),.055,.299,.92,2.);
+    c=tower(c,city-float2(.423,0),.048,.378,.66,.08);
+    c=tower(c,city-float2(.489,0),.026,.254,.49,2.4);
+    c=tower(c,city-float2(.584,0),.041,.194,.76,1.);
+    c=tower(c,city-float2(.368,0),.062,.17,.77,1.6);
+    float bridge=abs(city.y-.039+.012*cos(q.x*24.));
+    c=lerp(c,1.,aa(bridge-.0033));
+    c=lerp(c,.94,aa(bridge-.007)*cut(abs(frac(41.*q.x)-.5)-.054,.031)*step(0.,city.y));
+    return c;
+}
+float grassLine(float2 q,int k){
+    if(k==0)return -.416+.473*bell((q.x+.615)*2.77)+.035*sin(q.x*6.4);
+    if(k==1)return -.343+.33*bell((q.x+.865)*2.54)+.031*sin(q.x*5.+.285);
+    return -.448+.214*bell((q.x+.716)*2.59)+.163*bell((q.x-.923)*3.141)-.028*sin(q.x*5.9);
+}
+float4 bake(float4 sv:SV_Position):SV_Target{
+    float2 p=pos(sv.xy/frame.xy)*1.13;
+    float y=p.y+.119;
+    float3 c=skyline(float2(p.x,abs(y)-.119));
+    float water=step(y,0);
+    if(y<0.)c=lerp(c,lerp(float3(.039,.89,1.),float3(.007,.47,.86),saturate(-y*2.84)),.61);
+    [unroll]for(int k=0;k<3;k++){
+        float surface=grassLine(p,k)-p.y;
+        float2 blade=float2(p.x*581.,p.y*112.);
+        float tufts=noise(blade+float2(7.*p.y,1.));
+        surface+=.012*(tufts-.39)*(1.+k*.28);
+        float z=saturate(surface*(k==2?4.:7.4));
+        float g=fine(p*float2(13.,31.)+k*6.);
+        float grainGrass=tufts*.176+.27*(g-.41)+.073*hash2(floor(p*913.));
+        float3 top=float3(.756,1.,.058);
+        float3 base=float3(.049,.441,.06);
+        float3 grass=lerp(top,base,saturate(.29+z+.137*sin(6.*p.x+k)-grainGrass));
+        grass+=float3(.25,.32,.045)*(grainGrass-.25);
+        grass+=.096*bell((surface-.03)*17.);
+        if(k==2)grass*=.945+.04*cos(p.x*6.);
+        if(k<2)grass+=.12*float3(.19,.62,.94);
+        float exposure=aa(-surface);
+        water*=1.-exposure;
+        c=lerp(c,grass,exposure);
+    }
+    return float4(c,water);
+}
+float4 panorama(float2 p){
+    return backgroundTex.SampleLevel(borderSamp,p/float2(2.009*extras[4].x,-1.13)+.5,clamp(log2(836.*PX),0.,2.6));
+}
+float3 soap(float3 color,float2 v,float4 orb,float motion){
+    float2 d=(v-orb.xy)/orb.z;
+    d=rot(d,.193*motion);
+    float r=length(d);
+    float px=PX/orb.z;
+    [branch]if(r<1.07){
+        float z=sqrt(saturate(1.-r*r));
+        float rim=1.-z;
+        float angle=atan2(d.y,d.x);
+        float3 arc=spectrum(13.9*z+d.y*2.7+d.x*4.9+T*.616+motion*3.);
+        float2 bent=orb.xy+rot(d,-.193*motion)*orb.z*(.796+.89*rim);
+        float3 glass=panorama(bent).rgb;
+        float3 ref=lerp(float3(.27,.814,1.),float3(.913,1.,.795),smoothstep(.23,.91,-d.y));
+        float3 c=lerp(glass,ref,.087+rim*.39);
+        c*=.98-.217*bell((r-.62)*2.1)*max(0.,d.x);
+        c=lerp(c,arc,.351*rim+.009);
+        c+=.28*arc*bell((r-.911)*17.);
+        c+=.115*arc*bell((r-.78)*7.);
+        float a=bell((angle-2.27)*3.7);
+        c+=.69*a*bell((r-.798)*10.);
+        c+=.82*bell((r-.906)*51.)*bell((angle+1.286)*1.85);
+        c+=.91*bell(length((rot(d,-.754)-float2(-.023,.703))*float2(3.47,12.7)));
+        c+=.88*bell(length(d-float2(-.287,.747))*21);
+        c+=.47*bell(length(d-float2(.71,-.322))*13.);
+        c+=.69*bell((r-.982)*66.);
+        color=lerp(color,c,cut(r-.993,px));
+    }
+    return color;
+}
+float3 art(float2 p,float2 uv){
+    float4 ic=field(uv);
+    float2 m=hand.z*hand.xy;
+    float2 q=p+.021*m+float2(.012*sin(T*.12),.009*cos(T*.093));
+    float4 img=panorama(q);
+    float3 c=img.rgb;
+    if(img.a>.05){
+        float2 distortion=noise2(q*float2(32.,288.)+float2(.31*T,1.4*T))-.5;
+        float2 ripple=ripples(p,.29,183.);
+        float2 ref=q+distortion*float2(.019,.011)+.023*ripple+.016*ic.xy;
+        c=lerp(c,panorama(ref).rgb,img.a);
+        c+=.194*bell((distortion.x-.16)*23.)*img.a*smoothstep(-.23,.52,distortion.y);
+        c+=.43*img.a*starGrid(q-float2(T*.013,0.),37.,.36,.137,18.);
+    }
+    c+=.031*ic.w;
+    c+=.024*sin(T*1.82+42.*q.x+11.*q.y)*smoothstep(.29,.48,-q.y);
+    [loop]for(int k=0;k<11;k++)c=soap(c,p,extras[9+k],sin(k+T*.64));
+    if(PALETTE>.5&&PALETTE<1.5)c=lerp(c,c*float3(1.37,1.058,.742)+float3(.119,.041,.002),.86);
+    if(PALETTE>1.5)c=lerp(c,c.bgr*float3(.19,.99,.43)+float3(.005,.163,.24),.32);
+    return c*(1.-.19*ic.w);
+}

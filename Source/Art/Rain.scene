@@ -1,0 +1,154 @@
+// Small-grid illustration, with separate animated layers for rain, signs and rail.
+float3 blocks(float2 p, float layer,float3 sky,float3 backdrop,float seed, inout float lights) {
+    float w=(14.+layer*13.);
+    float x=(p.x+seed*137.)/w;
+    float cell=floor(x);
+    float4 dice=rnd4(float2(cell,seed));
+    float z=(frac(x)-.5)*w;
+    float halfW=floor(w*(.32+.17*dice.x));
+    float h=floor(19+130.*pow(abs(dice.y),1.8)+22.*dice.z-layer*18.+38*saturate(abs(p.x)*.003));
+    float y=p.y-h;
+    float3 col=backdrop;
+    float3 fuchsia=float3(1,.17,.51),aqua=float3(.05,.81,1);
+    float3 glass=lerp(float3(.3,.14,.42),float3(.025,.027,.1),layer*.425);
+    float3 neon=lerp(aqua,fuchsia,step(.49,dice.w));
+    if(abs(z)<halfW && (y<=0 || (abs(z-2)<halfW*.53 && y<5) || (abs(z+5)<2&&y<11))){
+        lights=0;
+        float3 tint=lerp(float3(.08,.063,.17),float3(.02,.05,.148),dice.w);
+        float side=step(halfW*.36,z);
+        col=lerp(glass,tint,dice.x*.52)*(.67+.34*side);
+        col+=float3(.14,.059,.25)*saturate(p.y*.002);
+        col+=(1.-step(1.3,abs(abs(z)-halfW)))*float3(.11,.061,.14);
+        if(y<-4){
+            float style=step(.49,dice.z);
+            float2 pitch=float2(3+2*style+floor(layer*.95),4+floor(layer));
+            float2 pane=float2(z+halfW,p.y);
+            float2 id=floor(pane/pitch);
+            float4 lit=rnd4(id+float2(cell*16,seed));
+            float2 off=frac(pane/pitch)*pitch;
+            float on=step(off.x,pitch.x*.58)*step(off.y,pitch.y*.41)*step(.46+.13*layer,lit.x);
+            on*=step(1,halfW-abs(z));
+            float3 lamps=lerp(neon,float3(1.,.51,.19),step(.64,lit.y));
+            lamps=lerp(lamps,float3(.91,.78,1),step(.74,lit.z));
+            col+=on*lamps*(.19+.72*lit.w);
+            lights=on;
+            // Occasional luminous vertical signs and rooftop bands
+            float lineX=z+halfW-4;
+            if(dice.w>.73 && abs(lineX)<1. && y>-h*.73)col+=neon*.88;
+            if(dice.x>.52 && y>-4 && y<-1)col+=neon*.77;
+            if(dice.z>.805 && layer>1.3 && abs(z+3)<8 && y<-14 && y>-53) {
+                float2 st=float2(z+3,y+34);
+                float border=step(5,abs(st.x))+step(17,abs(st.y));
+                float letters=step(frac(st.y*.136),.67)*step(abs(st.x),3.)*step(.43,hash2(floor(st*float2(.33,.56))+cell));
+                col=neon*(.22+.66*border)+letters*float3(1,.74,.85);
+            }
+        }
+        col+=neon*exp2(-abs(y+2)*.53)*.21*step(.52,dice.x);
+        col+=neon*exp2(-abs(z+halfW-4)*.68)*.17*step(.73,dice.w);
+        col=lerp(col,sky,.31*saturate(1.-layer*.62));
+    }
+    if(abs(z-1)<.64 && y>3 && y<6+floor(dice.z*19.))col=glass*.84;
+    if(abs(z-1)<.78 && abs(y-6-floor(dice.z*19.))<.75) {col=float3(1,.16,.29);lights=.5;}
+    return col;
+}
+float4 bake(float4 sv:SV_Position):SV_Target {
+    float2 p=floor(((sv.xy/frame.xy)-.5)*float2(2.2*extras[4].x,-1.2375)*360)+.5;
+    p.y+=72;
+    float3 sky=gradient3(saturate((p.y-76)/182.),float3(1,.322,.38),float3(.45,.18,.61),float3(.035,.025,.165));
+    float2 m=p-float2(68,177);
+    sky+=float3(.49,.212,.12)*exp2(-length(m)/39.);
+    float cloud=fine(p*float2(.009,.051)+8.4);
+    sky+=float3(.44,.102,.164)*step(.565,cloud)*saturate((p.y-80)*.007);
+    sky+=float3(.17,.067,.25)*step(.47,cloud);
+    sky+=float3(.49,.54,.93)*step(.997,hash2(p));
+    if(length(m)<41.){
+        sky=lerp(float3(1.,.55,.61),float3(1,.94,.80),saturate(.6+m.y/72.));
+        if(cloud>.58&&m.y<17)sky*=float3(.95,.62,.75);
+    }
+    float lights=0;
+    float3 col=blocks(p,0.,sky,sky,21.,lights);
+    col=blocks(p,.68,sky,col,46.,lights);
+    float2 a=p-float2(-72,0);
+    float x=abs(a.x);
+    float span=18.-saturate((p.y-91)/100)*7;
+    // Tiered observation tower
+    if(a.y<182. && x<span || a.y<200 && x<8 || a.y<221 && x<3 || a.y<232 && x<1.) {
+        col=float3(.16,.075,.27)+float3(.15,.089,.2)*step(2,a.x);
+        float band=step(frac(a.y/5),.3);
+        col+=float3(.12,.52,.71)*band*step(x,span-2)*step(a.y,182.);
+        if(abs(a.y-176)<2.||abs(a.y-191)<2.||abs(a.y-211)<1)col=float3(.95,.54,.83);
+        if(abs(x-7)<1&&a.y>134)col=float3(.97,.197,.62);
+    }
+    col+=float3(.93,.02,.22)*exp2(-length(a-float2(0,231))*.39);
+    col=blocks(p,1.62,sky,col,37.,lights);
+    col=blocks(p,2.1,sky,col,64.,lights);
+    if(p.y<6)col=float3(.024,.009,.071);
+    if(p.y>4&&p.y<7)col+=float3(1,.34,.19)*step(.68,noise(float2(p.x*.22,0)));
+    if(p.y<-.5)col=0;
+    return float4(col,lights);
+}
+float rain(float2 p,float t,float f,float seed){
+    p.x-=p.y*.19;
+    float2 q=p*float2(1.,.14)*f;
+    float r=hash(floor(q.x)+seed);
+    q.y+=t*(.092+.07*r)*f;
+    return step(.86,hash2(floor(q)))*step(frac(q.x),.135)*step(frac(q.y),.37);
+}
+float3 art(float2 p,float2 uv) {
+    float2 m=hand.xy*hand.z;
+    float4 ic=field(uv);
+    float2 v=floor(p*360.)+.5;
+    float2 q=v;
+    float2 pointer=(p-hand.xy);
+    float falloff=bell(length(pointer)*5.8)*hand.z;
+    float water=0;
+    if(v.y<-72.) {
+        float depth=-72-v.y;
+        float wobble=noise(v*float2(.08,1.23)+T*float2(.61,.74))-.5;
+        float wind=noise(v*float2(.018,.58)+T*float2(.37,.55))-.5;
+        q.y=-72.+abs(depth*1.6+(wind+wobble)*depth*.66+falloff*8.*sin(depth*.38+T*3.1));
+        q.x+=(wobble*27.+wind*26.)*(.09+depth*.009);
+        water=1.;
+    }
+    q.x+=m.x*6.;
+    float4 city=backgroundTex.SampleLevel(borderSamp,(q/360.)/float2(2.2*extras[4].x,-1.2375)+.5,0);
+    float3 col=city.rgb;
+    col*=1.-city.a*.38*step(.73,noise(floor(q/float2(6,5))*.73+floor(T*1.5)));
+    col+=float3(1,.092,.147)*bell(length(q-float2(-72,159))*.19)*pow(saturate(.5+.5*sin(T*3.)),5.);
+    if(water>0) {
+        float flicker=noise(v*float2(.042,.91)+T*.56);
+        col=col*float3(.67,.54,.83)*(.52+.91*flicker)+float3(.013,.015,.068);
+        col+=float3(.78,.13,.36)*bell((q.x-68)*.028)*step(.79,flicker)*.61;
+    }
+    float2 track=v+float2(19*m.x,0);
+    float4 metal=float4(.019,.016,.06,1);
+    float3 beam=float3(.21,.89,1);
+    float x=track.x;
+    float y=track.y+67.-.035*x;
+    if(abs(y)<2.35 || (abs(frac(x/74)-.5)<.055&&y<0&&track.y>-93))col=metal.rgb;
+    if(track.y<=-93 && abs(frac((x+8*noise(track*float2(.093,.82)+T))/74)-.5)<.061)col*=.36;
+    if(abs(y-2.5)<.64)col+=float3(.69,.18,.32);
+    float car=x-T*43.+390.;
+    float seg=frac(car/43.);
+    if(y>=3.&&y<12 && frac(car/1164.)<.31&&seg>.025) {
+        col=float3(.065,.092,.22);
+        if(y>=6&&y<10 && frac(car/7.)>.28 && seg>.13)col=lerp(beam,float3(.98,.77,.52),step(.5,hash(floor(car/43.))))*.86;
+        if(y>=10.3)col+=float3(.48,.16,.47);
+    }
+    float2 local=v+m*23.;
+    // A close pole and sagging parallel conductors
+    float pole=local.x+223.;
+    float sag=frac((pole+1)/471.);
+    float wire=local.y-129+104*sag*(1.-sag)+.031*pole;
+    float right=local.x-248.;
+    if(abs(right)<3. && local.y<139. || abs(right)<16. && abs(local.y-114.)<2.)col=metal.rgb;
+    if(abs(pole)<3.&&local.y<154.||abs(pole)<21.&&abs(local.y-129)<2||
+        abs(wire)<.81 || abs(wire-6)<.69 || abs(wire+17+27*sag*(1-sag))<.87) col=metal.rgb;
+    if(abs(pole-11)<4.&&abs(local.y-126)<2)col=beam;
+    col+=beam*bell(length(float2(pole-11,local.y-126))*.13)*.53;
+    float2 wind=p-.085*ic.xy-.69*pointer*falloff;
+    col+=float3(.39,.54,.91)*(.28*rain(wind,T,102,24)+.19*rain(wind,T*.85,193,35));
+    col+=float3(.061,.21,.33)*falloff;
+    col=choose(col,col.bgr*float3(.89,1.4,1.12),float3(col.r*1.19,col.g*.91+col.r*.29,col.b*.44));
+    return col*(1.-dot2(uv-.5)*.51)*(1.-ic.w*.51);
+}

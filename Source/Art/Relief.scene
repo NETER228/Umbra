@@ -1,0 +1,41 @@
+// Topographic etching around the pointer and desktop obstacles.
+float elevation(float2 q,float t) {
+    float h=sin(q.x*3.1+q.y*2.1+t*.29)+.73*sin(q.y*4.8-q.x*1.7-t*.21);
+    float w=sin(q.y*7.7-t*.31+1.14*sin(q.x*5.7+t*.3));
+    float k=cos(q.x*6.4+q.y*3.7+t*.24+.94*cos(q.y*5.2-t*.16));
+    return h*.52+w*.23+k*.39+.155*sin(q.x*12.-q.y*4.+3.7*k-t*.39);
+}
+float3 art(float2 p,float2 uv) {
+    float t=T;
+    float4 f=field(uv);
+    float2 d=p-hand.xy;
+    float r=length(d);
+    float2 q=p-.045*hand.xy*hand.z;
+    q+=f.xy*.028;
+    q-=d*.71*bell(r*4.8)*hand.z;
+    float h=elevation(q,t);
+    h+=.39*bell(r*7.2)*hand.z;
+    h+=.28*f.w;
+    float2 wave=ripples(p,.154,102.);
+    h+=.065*dot(wave,float2(.67,.62));
+    float x=h*9.15-t*.22;
+    float normal=max(length(float2(ddx(x),ddy(x))),.0002);
+    float width=clamp(normal*.55,.018,.48);
+    float contour=bell((frac(x)-.5)/width);
+    float mainLine=bell((frac((x-.5)*.2+.5)-.5)/(width*.364));
+    float pulse=bell((frac((x+t*.81)/14.)-.5)*6.7);
+    float3 bg=choose(float3(.006,.036,.054),float3(.063,.028,.034),float3(.021,.017,.041));
+    float3 low=choose(float3(.039,.35,.37),float3(.59,.22,.11),float3(.29,.24,.49));
+    float3 high=choose(float3(.55,1,.72),float3(1,.89,.53),float3(.91,.78,1));
+    float3 tone=lerp(low,high,.5+.48*sin(h*1.53+t*.19+p.x*2.));
+    float light=saturate(.51+.25*h+.31*ddx(x)/(normal+.0001));
+    float3 col=bg+low*light*.14;
+    col+=tone*(.34+.42*pulse+.19*light)*(.49*contour+.54*mainLine);
+    col+=high*(.39*mainLine+.083*contour)*pulse;
+    col+=high*bell((f.z-.543)*42.)*.52;
+    col+=tone*bell((f.z-.448)*17.)*.11;
+    col+=high*(.58*bell((r-.048)/(.0006+PX))+.41*bell((r-.042)*391.))*hand.z;
+    float2 grid=abs(frac(p*11+.5)-.5);
+    col+=high*.38*bell(length(grid)/(.012+PX*8));
+    return col*(1.-.53*f.w)*(1.-dot2(uv-.5)*.64);
+}
