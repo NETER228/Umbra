@@ -109,6 +109,11 @@ float3 art(float2 p,float2 uv){
     c+=shineColor*.7*starGrid(p+.039*ic.xy-float2(.013*sin(T*.11),T*.019),13.,.34,.035,3)*(.57+.36*sin(T*.7+12.*p.y));
     c+=shineColor*.21*starGrid(p+.062*ic.xy-float2(-.016*sin(T*.36),T*.028),6.2,.19,.083,47.);
     float mouse=hand.z*bell(length(p-hand.xy)*4.7);
+    [unroll]for(int j=0;j<8;j++){
+        float4 w=wakes[j];
+        float2 swirl=p-w.xy-float2(.036*sin(j+w.z*5),.107*w.z);
+        c+=shineColor*starGrid(swirl,53,.74,.088,j*4)*w.w*bell(length(swirl)*9)*2;
+    }
     c+=mouse*(c*.82+shineColor*.179);
     c*=1.-ic.w*.47;
     c+=.11*shineColor*bell((ic.z-.65)*17.)*(.63+.45*cos(T*2.+p.y*21));

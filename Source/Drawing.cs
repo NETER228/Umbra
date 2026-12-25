@@ -94,7 +94,8 @@ namespace Umbra
             var state=G.Save();
             using(var p=Theme.Round(r,radius)){
                 G.SetClip(p,CombineMode.Intersect);
-                G.DrawImage(img,r);
+                float factor=Math.Max(r.Width/img.Width,r.Height/img.Height);
+                G.DrawImage(img,r.X+(r.Width-img.Width*factor)/2,r.Y+(r.Height-img.Height*factor)/2,img.Width*factor,img.Height*factor);
             }
             G.Restore(state);
         }

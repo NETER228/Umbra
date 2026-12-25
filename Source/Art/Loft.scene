@@ -10,7 +10,8 @@ float3 gaze(float3 bg,float2 p,float side){
     float2 q=p-float2(509+side*54.,633.);
     float phase=frac((T+.7*sin(.51*T))/5.23);
     float blink=1.-smoothstep(.007,.023,abs(phase-.69));
-    float open=1.-blink;
+    float pet=hand.z*bell(length(hand.xy-float2(-.419,-.084))*7);
+    float open=(1.-blink)*(1-.91*pet);
     float2 move=lerp(float2(3.*sin(T*.61),1.32*sin(T*.71)),float2(hand.x*12.,-hand.y*18.),hand.z);
     float2 b=q/float2(21.,max(.01,open)*21.);
     float mask=cut(length(b)-1.,.04);
@@ -97,7 +98,7 @@ float3 art(float2 p,float2 uv){
         float density=0;
         [unroll]for(int i=0;i<3;i++){
             float z=vapour.y*6.+T*1.51+i*2.6;
-            float drift=.103*sin(z)+.099*cos(z*.65)+.097*(i-1)-vapour.y*.05;
+            float drift=hand.z*.42*hand.x*vapour.y+.103*sin(z)+.099*cos(z*.65)+.097*(i-1)-vapour.y*.05;
             density+=bell((vapour.x-drift)*20.)*(.54+.41*sin(z));
         }
         c+=density*.26*smoothstep(-1.43,-.17,vapour.y)*float3(1.,.874,.734);

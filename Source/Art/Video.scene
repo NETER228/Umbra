@@ -1,0 +1,7 @@
+#define COMPOSITING 1
+// One decoded frame shared across displays, centre cropped to fill.
+float3 art(float2 p,float2 uv){
+    float ratio=extras[8].z/A;
+    float2 samplePoint=p*min(1.,float2(1./ratio,ratio));
+    return backgroundTex.SampleLevel(borderSamp,uvFor(samplePoint),0).rgb;
+}

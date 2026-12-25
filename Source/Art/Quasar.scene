@@ -1,0 +1,26 @@
+float3 compose(float2 p,float2 uv){
+    float3 blue=choose(float3(.38,.62,1),float3(1,.37,.11),float3(.63,.35,1));
+    float2 q=rot(p,.24+.046*sin(.18*T));
+    float influence=bell(length(p-hand.xy)*3)*hand.z;
+    q-=.086*influence*rot(p-hand.xy,1.)*4;
+    float r=length(q),a=atan2(q.y,q.x);
+    float3 c=blue*(.026+.11*fbm(q*4+T*.017))*bell(r*2);
+    c+=starGrid(p,51,.12,.038,8)*blue;
+    float d=r-.164;
+    float w=length(float2(q.x,max(0.,q.y)))-.181;
+    float band=lerp(abs(w),abs(q.y),smoothstep(.15,.26,abs(q.x)));
+    float n=fine(float2(band*160,a*3-T*.51+q.x*6));
+    float3 col=lerp(float3(1,.23,.09),blue,smoothstep(-.1,.035,q.y));
+    c*=smoothstep(-.012,0,d);
+    c+=col*(.95*bell(d*184)+.4*bell(d*36)+.18*bell(d*12))*(.36+.7*smoothstep(-.166,.1,q.y));
+    c+=col*(.68+1.6*n)*bell(band*65)*bell(r*2.95)*step(0,q.y);
+    c+=col*(n+.2)*bell(band*16)*bell(r*2.4)*smoothstep(-.02,.04,q.y);
+    c+=blue*(1.4*bell(q.y*410)+.82*n*bell(q.y*68)+.17*bell(q.y*21))*bell(q.x*1.85);
+    return c+influence*blue*.07;
+}
+
+float3 art(float2 p,float2 uv){
+    float4 mark=field(uv);
+    float3 col=compose(p+.021*mark.xy,uv);
+    return col*(1.-.36*mark.w)+.074*mark.z;
+}

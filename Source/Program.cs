@@ -12,8 +12,8 @@ using System.Reflection;
 [assembly:AssemblyTitle("Umbra")]
 [assembly:AssemblyDescription("Живые обои для Windows")]
 [assembly:AssemblyProduct("Umbra")]
-[assembly:AssemblyVersion("2.0.0.0")]
-[assembly:AssemblyFileVersion("2.0.0.0")]
+[assembly:AssemblyVersion("2.1.0.0")]
+[assembly:AssemblyFileVersion("2.1.0.0")]
 namespace Umbra
 {
     internal static partial class Program
@@ -24,6 +24,7 @@ namespace Umbra
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             try{
 #if DIAGNOSTICS
+                if(args.Length>0&&args[0]=="--media")return CheckMedia(args);
                 if(args.Length>0&&args[0]=="--features")return CheckFeatures(args);
                 if(args.Length>0&&args[0]=="--social")return CheckSocial(args);
                 if(args.Length>0&&args[0]=="--profile")return CheckProfile();

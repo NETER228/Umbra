@@ -147,7 +147,11 @@ float3 art(float2 p,float2 uv) {
     if(abs(pole-11)<4.&&abs(local.y-126)<2)col=beam;
     col+=beam*bell(length(float2(pole-11,local.y-126))*.13)*.53;
     float2 wind=p-.085*ic.xy-.69*pointer*falloff;
-    col+=float3(.39,.54,.91)*(.28*rain(wind,T,102,24)+.19*rain(wind,T*.85,193,35));
+    // The dry patch extends below the pointer like an umbrella.
+    float cover=hand.z*cut(abs(pointer.x)-.111,.016)*cut(pointer.y+3*sq(pointer.x),.027);
+    wind.x-=sign(pointer.x)*cover*.09;
+    col+=(1-.96*cover)*float3(.39,.54,.91)*(.28*rain(wind,T,102,24)+.19*rain(wind,T*.85,193,35));
+    col+=beam*.55*hand.z*bell((pointer.y+3*sq(pointer.x))*249)*cut(abs(pointer.x)-.108,.008);
     col+=float3(.061,.21,.33)*falloff;
     col=choose(col,col.bgr*float3(.89,1.4,1.12),float3(col.r*1.19,col.g*.91+col.r*.29,col.b*.44));
     return col*(1.-dot2(uv-.5)*.51)*(1.-ic.w*.51);

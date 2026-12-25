@@ -38,7 +38,7 @@ namespace Umbra
             SelectRow(c,589,552,456,"Автоматическая смена обоев","period",
                 new[]{"Выкл.","10 мин","30 мин","1 час"},cfg.Period,i=>{cfg.Period=i;studio.ResetPeriod();studio.Changed();});
             c.Label("Если в избранном хотя бы две сцены, чередуются они.",new RectangleF(589,625,462,28),13,Dim);
-            c.Label("Umbra 2.0",new RectangleF(33,684,101,32),15,Theme.Text,1);
+            c.Label("Umbra 2.1",new RectangleF(33,684,101,32),15,Theme.Text,1);
             c.Label("Обои работают офлайн. Для статусов нужна сеть.",new RectangleF(139,684,592,32),14,Sub);
             c.Label("Пробел — пауза просмотра      F11 — на весь экран      ←  → — выбор сцены",new RectangleF(33,715,790,23),13,Dim);
             var exit=new RectangleF(904,691,168,43);

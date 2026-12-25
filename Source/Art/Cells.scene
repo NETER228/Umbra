@@ -21,7 +21,7 @@ float3 art(float2 p,float2 uv) {
     float spread=0;
     [unroll]for(int j=0;j<8;j++){
         float4 w=wakes[j];
-        spread+=w.w*bell((length(w.xy-centre)-w.z*.21)*24.)/(1.+w.z*2.9);
+        spread+=w.w*bell(length(cell(w.xy/pitch)*pitch+centre-w.xy)*41)*exp2(-w.z*1.12);
     }
     float energy=saturate(glow+hover*.96+spread*.71+f.w*.88);
     float pressure=saturate(hover+.39*spread+f.w+glow*.19);

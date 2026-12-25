@@ -45,7 +45,9 @@ float3 art(float2 p,float2 uv){
     float r=length(x);
     float angle=atan2(x.x,x.y+.0000001);
     float bearing=frac(angle/TWO_PI+1.);
-    float beam=.132*T+hand.z*(hand.x*.27-hand.y*.14);
+    float beam=.132*T;
+    float lock=atan2(hand.x,hand.y+.00001)/TWO_PI;
+    beam+=hand.z*(frac(lock-beam+.5)-.5);
     float delta=frac(beam-bearing);
     float band=exp2(-delta*15.);
     float mask=aa(r-.404);

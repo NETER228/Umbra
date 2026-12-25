@@ -7,7 +7,7 @@ namespace Umbra
 {
     internal sealed partial class Gallery
     {
-        public bool CameraVisible=>cameraPanel&&cfg.Current==0&&!Settings&&!FriendsPage;
+        public bool CameraVisible=>!localPage&&cameraPanel&&cfg.Current==0&&!Settings&&!FriendsPage;
         bool cameraPanel;
         string dragParam;
         Point dragStart;

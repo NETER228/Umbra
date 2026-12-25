@@ -124,6 +124,16 @@ float3 art(float2 p,float2 uv) {
     col+=tint*exp2(-axis*46-abs(q.x)*1.8)*.21;
     col+=.31*lerp(tint,1.,.53)*bell((q.y/radius+tilt*.92)*32.)*exp2(-abs(q.x)*4.);
     col+=float3(.001,.002,.006);
+    // Matter follows a tightening spiral into the photon ring.
+    [unroll]for(int k=0;k<8;k++){
+        float4 w=wakes[k];
+        float age=saturate(w.z*.54);
+        float2 start=w.xy-centre;
+        float2 spot=rot(start,age*(2+5*age));
+        spot*=lerp(1.,radius/max(.02,length(start)),age);
+        float2 v=rot(p-centre-spot,-atan2(spot.y,spot.x+.00001));
+        col+=tint*w.w*(1-age)*1.6*bell(length(v*float2(196,42)));
+    }
     col=1-exp2(-max(0,col)*1.37);
     col=pow(saturate(col),.94);
     float vig=1-.28*dot2((uv-.5)*1.4);

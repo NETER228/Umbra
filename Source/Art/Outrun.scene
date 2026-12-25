@@ -108,6 +108,9 @@ float3 art(float2 p,float2 uv){
         float3 tree=lerp(dark*.074,sky*.6,smoothstep(2.,11.,z));
         c=lerp(c,tree,maskTree);
     }
+    float boost=hand.z*saturate(hand.y*3+.4);
+    float spoke=atan2(q.x,q.y);
+    c+=neon*boost*smoothstep(.23,.89,length(q))*step(.94,hash(floor(spoke*83)))*bell((frac(length(q)-drive*3+hash(floor(spoke*83)))-.5)*7);
     c+=.18*base*bell(q.y*24)*bell(q.x*6.);
     // The positions of icons seed a small reflected neon stripe.
     c+=pink*bell((ico.z-.53)*45.)*.36;

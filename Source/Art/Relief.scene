@@ -16,8 +16,11 @@ float3 art(float2 p,float2 uv) {
     float h=elevation(q,t);
     h+=.39*bell(r*7.2)*hand.z;
     h+=.28*f.w;
-    float2 wave=ripples(p,.154,102.);
-    h+=.065*dot(wave,float2(.67,.62));
+    // Raise an actual ridge in the height field along the recent stroke.
+    [unroll]for(int k=0;k<8;k++){
+        float4 w=wakes[k];
+        h+=.192*bell(length(p-w.xy)*19)*w.w*exp2(-w.z*1.7);
+    }
     float x=h*9.15-t*.22;
     float normal=max(length(float2(ddx(x),ddy(x))),.0002);
     float width=clamp(normal*.55,.018,.48);

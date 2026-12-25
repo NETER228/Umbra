@@ -132,7 +132,7 @@ float3 art(float2 p,float2 uv){
     float3 c=img.rgb;
     if(img.a>.05){
         float2 distortion=noise2(q*float2(32.,288.)+float2(.31*T,1.4*T))-.5;
-        float2 ripple=ripples(p,.29,183.);
+        float2 ripple=phase.xy*hand.w*bell(length(p-hand.xy)*4);
         float2 ref=q+distortion*float2(.019,.011)+.023*ripple+.016*ic.xy;
         c=lerp(c,panorama(ref).rgb,img.a);
         c+=.194*bell((distortion.x-.16)*23.)*img.a*smoothstep(-.23,.52,distortion.y);

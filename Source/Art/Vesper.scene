@@ -45,6 +45,9 @@ float3 art(float2 p,float2 uv){
     float flecks=starGrid(dust,25.,.36,.043,28.)+starGrid(dust+float2(.012*cos(T*.29),.014*T),10.,.21,.04,58.);
     c+=float3(1.,.597,.179)*flecks*(.54+2.7*shafts);
     c+=float3(1.,.332,.079)*ic.w*(.14+.09*sin(T*2.3+q.x*21));
+    float2 prism=rot(p-hand.xy,.14*T);
+    float spokes=.5+.5*cos(12*atan2(prism.y,prism.x));
+    c+=hand.z*float3(.91,.34,.12)*bell((length(prism)-.087-.019*spokes)*72)*(.14+.51*spokes);
     c*=1.-ic.w*.68;
     if(PALETTE>.5&&PALETTE<1.5)c=c.bgr*float3(.83,1.14,1.14)+float3(.047,.031,0)*c.r;
     if(PALETTE>1.5)c=float3(c.r,.609*c.r+.39*c.g,.15*c.r+.87*c.b);

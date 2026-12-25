@@ -75,7 +75,7 @@ namespace Umbra
                                 case 4:
                                     Assert(window.CanPaint&&q.PreviewCount>1,"Tray activation");
                                     Assert(!DesktopLayer.Covered(window.PreviewScreenRect,window.Handle),"Preview unexpectedly obscured");
-                                    window.TestClick("nextSheet",true);window.TestClick("wall9",true);window.TestClick("apply",true);
+                                    window.TestClick("filter3",true);window.TestClick("wall9",true);window.TestClick("apply",true);
                                     break;
                                 case 5:
                                     Assert(cfg.Active==9&&Options.Load().Active==9,"Saved new wallpaper");

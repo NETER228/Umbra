@@ -45,6 +45,63 @@ namespace Umbra
             for(int i=0;i<a.Length;i+=4)for(int c=0;c<3;c++)sum+=Math.Abs((int)a[i+c]-b[i+c]);
             return (double)sum*4/(3*a.Length);
         }
+        static int CheckMedia(string[] args){
+            string folder=args[1];
+            Options.Folder=Path.Combine(folder,"MoviePrefs");
+            var cfg=new Options();
+            Assert(Scene.Gestures.Length==cfg.Looks.Length,"gesture count");
+            Assert(cfg.Looks.All(i=>!i.Icons),"icons default");
+            cfg.Looks[0].Icons=true;cfg.Save();
+            Assert(Options.Load().Looks[0].Icons,"icon opt in saved");
+            using(var app=new Studio(cfg,null,true,1)){
+                var g=app.Gallery;app.EnsureImages();
+                g.SelectScene(29);g.TestClick("filter7");g.TestKey(Keys.PageDown);
+                g.Snapshot(Path.Combine(folder,"New.png"));
+                g.TestClick("files");g.Snapshot(Path.Combine(folder,"Drop.png"));
+                foreach(string file in args.Skip(2)){
+                    g.ChooseFile(file);
+                    var eng=app.Engine;
+                    eng.Tick(g.PreviewRect,false,Screen.PrimaryScreen);
+                    var first=PixelArray(eng.Small.Image);
+                    for(int i=0;i<18;i++){
+                        Thread.Sleep(45);eng.Tick(g.PreviewRect,false,Screen.PrimaryScreen);
+                    }
+                    var second=PixelArray(eng.Small.Image);
+                    Assert(Delta(first,second)>1,"movie animation "+file);
+                    g.TestClick("preview");
+                    eng.Tick(g.PreviewRect,true,Screen.PrimaryScreen);
+                    Assert(Delta(second,PixelArray(eng.Small.Image))==0,"pause");
+                    g.TestClick("preview");
+                    g.Snapshot(Path.Combine(folder,"Movie.png"));
+                    Console.WriteLine("OK loop and pause "+file);
+                }
+                string previous=cfg.PreviewFile;
+                string broken=Path.Combine(folder,"bad.mp4");
+                File.WriteAllText(broken,"empty");
+                try{g.ChooseFile(broken);throw new Exception("Invalid video accepted");}
+                catch(MovieError){Assert(cfg.PreviewFile==previous,"Invalid file replaced preview");}
+                g.TestClick("local0");
+                if(Environment.GetEnvironmentVariable("UMBRA_TEST_DESKTOP")=="1"){
+                    cfg.AutoPause=false;
+                    g.TestClick("apply");
+                    Assert(cfg.WallpaperFile==cfg.PreviewFile&&app.Engine.Walls.Count==Screen.AllScreens.Length,"movie desktop");
+                    foreach(var w in app.Engine.Walls)Assert(w.Attached,"attached");
+                    var start=app.Engine.FrameCount;
+                    for(int i=0;i<24;i++){
+                        Thread.Sleep(45);app.Engine.Tick(Rectangle.Empty,false,Screen.PrimaryScreen);
+                    }
+                    Assert(app.Engine.FrameCount>start+10,"movie present");
+                    Console.WriteLine("Desktop movie on "+app.Engine.Walls.Count+" screens");
+                    g.TestClick("apply");
+                    Assert(cfg.Active<0&&app.Engine.Walls.Count==0,"movie unmount");
+                }
+                g.TestClick("page0");
+                Assert(cfg.PreviewFile==""&&app.Engine.Small==null,"close media");
+                cfg.Active=0;cfg.WallpaperFile=args[2];cfg.Save();
+                Assert(Options.Load().WallpaperFile==args[2]&&Options.Load().Recent.Count==args.Length-2,"reopen files");
+            }
+            return 0;
+        }
         static void SettingsCheck(string folder) {
             var original=Options.Folder;
             Options.Folder=Path.Combine(folder,"Prefs_"+Guid.NewGuid().ToString("N"));
@@ -62,7 +119,9 @@ namespace Umbra
                 Assert(b.Looks[3].Palette==2&&!b.Looks[7].Icons&&!b.Looks[7].Mouse&&b.Looks[9].Favorite&&b.Next(1,true)==9,"Scene settings round trip");
                 File.WriteAllText(Options.FileName,"Version=1\nCurrent=Horizon\nActive=Horizon\nRate=2\nHorizon.Palette=1\nHorizon.Mouse=0\nHorizon.Icons=0\nHorizon.Favorite=1\nDunes.Icons=0\n");
                 var v1=Options.Load();
-                Assert(v1.Current==0&&v1.Active==0&&v1.Rate==2&&v1.Looks[0].Palette==1&&!v1.Looks[0].Mouse&&!v1.Looks[0].Icons&&v1.Looks[0].Favorite&&!v1.Looks[8].Icons&&v1.Looks[10].Icons&&v1.Looks.All(l=>l.Stack==0),"Version 1 migration");
+                Assert(v1.Current==0&&v1.Active==0&&v1.Rate==2&&v1.Looks[0].Palette==1&&!v1.Looks[0].Mouse&&!v1.Looks[0].Icons&&v1.Looks[0].Favorite&&!v1.Looks[8].Icons&&!v1.Looks[10].Icons&&v1.Looks.All(l=>l.Stack==0),"Version 1 migration");
+                File.WriteAllText(Options.FileName,"Version=2\nActive=Horizon\nHorizon.Icons=1\nBloom.Icons=1\n");
+                Assert(Options.Load().Looks.All(l=>!l.Icons),"v2 icon defaults");
                 v1.Save();
                 Assert(Options.Load().Looks[0].Favorite&&Options.Load().Active==0,"Version 2 write");
                 File.WriteAllText(Options.FileName,"Current=X\nActive=Mistake\nRate=hello\nQuality=99\nHorizon.Palette=-1\n");
@@ -137,8 +196,8 @@ namespace Umbra
                 g.TestClick("resetCamera");g.TestClick("doneCamera");
                 Assert(!g.CameraVisible&&app.Config.Roll==6&&app.Config.Diameter==100&&app.Config.OffsetX==21,"Camera reset");
                 Console.WriteLine("Camera: drag, size, rotation, tilt, reset OK");
-                g.TestClick("nextSheet");g.TestClick("wall3");g.TestClick("color2");g.TestClick("mouse");g.TestClick("tiles");g.TestClick("like");
-                Assert(app.Config.Current==3&&app.Config.Looks[3].Palette==2&&!app.Config.Looks[3].Mouse&&!app.Config.Looks[3].Icons&&app.Config.Looks[3].Favorite,"Gallery toggles");
+                g.TestClick("filter2");g.TestClick("wall3");g.TestClick("color2");g.TestClick("mouse");g.TestClick("tiles");g.TestClick("like");
+                Assert(app.Config.Current==3&&app.Config.Looks[3].Palette==2&&!app.Config.Looks[3].Mouse&&app.Config.Looks[3].Icons&&app.Config.Looks[3].Favorite,"Gallery toggles");
                 g.TestClick("filter4");g.TestClick("wall3");g.TestClick("like");
                 g.TestClick("filter0");g.TestKey(Keys.Right);Assert(app.Config.Current==4,"Arrow key");
                 g.TestClick("preview");Assert(g.PreviewPaused,"Preview pause");

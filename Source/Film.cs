@@ -1,6 +1,7 @@
 #if DIAGNOSTICS
 using System;
 using System.IO;
+using System.Linq;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -123,14 +124,16 @@ namespace Umbra
                     using(var target=painter.Gpu.Target(w,h,IntPtr.Zero))
                     using(var image=new Bitmap(w,h,PixelFormat.Format32bppRgb)){
                         bool tour=args.Length>5&&args[5]=="tour";
-                        var scenes=new[]{"Horizon","Bloom","Glow","Aero","Atrium","Vesper","Outrun","Glyph","Radar","Abyss","Loft","Rain","Koi","Ink","Borealis","Orbit","Silk","Relief","Dunes","Cells"};
+                        var scenes=new[]{"Horizon"};
+                        bool pointer=args.Length>5&&args[5]=="pointer";
+                        if(pointer||tour)scenes=Scene.Library.Skip(20).Concat(Scene.Library.Take(20)).Select(s=>s.Id).ToArray();
                         int last=-1;
                         Motion move=null;
                         Cue demo=null;
                         for(int i=0;i<seconds*fps;i++){
                             double stamp=(double)i/fps;
                             double section=seconds/(double)scenes.Length;
-                            int shot=tour?Math.Min(scenes.Length-1,(int)(stamp/section)):0;
+                            int shot=tour||pointer?Math.Min(scenes.Length-1,(int)(stamp/section)):0;
                             string name=scenes[shot];
                             double t=stamp-shot*section;
                             if(last!=shot){
@@ -141,13 +144,26 @@ namespace Umbra
                             var pos=new PointF((float)(.52*Math.Sin(1.37*t-.93)),(float)(.242*Math.Sin(2.1*t+.4)));
                             if(name=="Atrium"||name=="Aero")pos.Y-=.166f;
                             move.Advance(name,1.0/fps,t+5.0,(float)w/h,pos,null);
-                            if(tour){
+                            if(tour||pointer){
                                 double fade=Math.Max(0,Math.Min(1,Math.Min(t,section-t)*6.0));
                                 move.Values[9]=(float)(fade*fade*(3-2*fade));
-                                move.Values[8]=shot==0||name=="Abyss"?1:0;
+                                move.Values[8]=!pointer&&(shot==0||name=="Abyss")?1:0;
                             }
                             painter.Draw(target,name,move.Values,null,tour&&t>.68?demo:null,(float)Math.Max(0,t-.68));
                             painter.Gpu.Snapshot(target,image);
+                            if(pointer){
+                                using(var g=Graphics.FromImage(image))
+                                using(var label=new Font("Segoe UI",h*.029f,FontStyle.Bold,GraphicsUnit.Pixel))
+                                using(var shade=new SolidBrush(Color.FromArgb(165,8,10,16))){
+                                    g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                                    float x=w*.5f+h*pos.X,y=h*(.5f-pos.Y);
+                                    g.FillEllipse(shade,x-8,y-8,16,16);
+                                    g.FillEllipse(Brushes.White,x-5,y-5,10,10);
+                                    string title=Scene.Library[Scene.Index(name)].Title;
+                                    g.FillRectangle(shade,28,h-69,g.MeasureString(title,label).Width+30,43);
+                                    g.DrawString(title,label,Brushes.White,43,h-62);
+                                }
+                            }
                             Write(sink,stream,image,i,fps);
                         }
                     }

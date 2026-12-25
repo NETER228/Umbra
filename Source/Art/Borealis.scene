@@ -97,7 +97,8 @@ float3 art(float2 p,float2 uv){
     float stars=starGrid(z,102,.29,.056,1.31)*.55+starGrid(z,37,.18,.031,2.41)*1.23;
     sky+=stars*float3(.73,.88,1.)*(.83+.16*sin(T*2.+floor(z.x*37.)*3.));
     float2 lights=z-.06*m;
-    lights.y-=.088*bell(length(p-hand.xy)*4)*hand.z;
+    lights.y-=.23*bell((p.x-hand.x)*6)*hand.z*smoothstep(water,.2,hand.y);
+    lights.x+=.048*sin(22*p.y+T)*hand.w*bell((p.x-hand.x)*4);
     sky+=curtain(lights,.09,T,0)*.91+curtain(lights,-.43,T+4.4,1)*.52;
     sky+=float3(.054,.18,.17)*bell((z.y+.031)*6.7);
     float4 mt=backgroundTex.SampleLevel(borderSamp,(q-m*.009)/float2(2.2*extras[4].x,-1.2375)+.5,0);

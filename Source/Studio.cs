@@ -55,6 +55,7 @@ namespace Umbra
             Engine=new Engine(config);
             Friends=new Roster(testing);
             Gallery=new Gallery(this,zoom);
+            Engine.PreviewError+=e=>{Gallery.Invalidate();Problem(e);};
             Gallery.FormClosed+=(s,e)=>{closing=true;if(!tests)Application.ExitThread();};
             if(!testing) {
                 CreateTray();
@@ -77,6 +78,7 @@ namespace Umbra
             }
             if(!hidden)ShowWindow();
             else {var unused=Gallery.Handle;}
+            if(Config.UpgradeIcons)Changed();
             ResetPeriod();
             ready=true;timer.Start();
             Application.Run();
@@ -145,18 +147,20 @@ namespace Umbra
             int minutes=Options.Periods[Config.Period];
             cycleAt=minutes==0?double.PositiveInfinity:Engine.Now+minutes*60;
         }
-        public void Apply(int index){
+        public void Apply(int index,string file=""){
+            string last=Config.WallpaperFile;
+            Config.WallpaperFile=file;
             int old=Config.Active;
             bool paused=Config.Pause;
             Config.Active=index;Config.Pause=false;
             try{
-                if(Engine.Walls.Count==0||Engine.Walls.Any(w=>!w.Attached))Engine.Attach();
-            }catch{Config.Active=old;Config.Pause=paused;throw;}
+                if(last!=file||Engine.Walls.Count==0||Engine.Walls.Any(w=>!w.Attached))Engine.Attach();
+            }catch{Config.WallpaperFile=last;Config.Active=old;Config.Pause=paused;throw;}
             ResetPeriod();Changed();failures=0;retryAt=0;
         }
         public void Switch(int index,bool follow){
             Apply(index);
-            if(follow){Config.Current=index;Gallery.FollowScene();Gallery.PreviewPaused=false;Engine.DropPreview();Changed();}
+            if(follow){Config.PreviewFile="";Config.Current=index;Gallery.FollowScene();Gallery.PreviewPaused=false;Engine.DropPreview();Changed();}
         }
         public void Pause(){
             if(Config.Active<0)return;
@@ -166,7 +170,7 @@ namespace Umbra
         }
         public void Remove(){
             Engine.Unmount();Engine.Live.Clear();SyncPeople();
-            Config.Pause=false;Config.Active=-1;
+            Config.Pause=false;Config.Active=-1;Config.WallpaperFile="";
             retryAt=0;failures=0;
             ResetPeriod();Changed();
         }
@@ -197,10 +201,13 @@ namespace Umbra
             if(tray==null)return;
             play.Enabled=remove.Enabled=Config.Active>=0;
             play.Text=Config.Pause?"Продолжить":"Пауза";
-            for(int i=0;i<scenes.DropDownItems.Count;i++)((ToolStripMenuItem)scenes.DropDownItems[i]).Checked=i==Config.Active;
-            tray.Text=Config.Active<0?"Umbra":("Umbra • "+Scene.Library[Config.Active].Title+(Engine.DesktopPaused?" • Пауза":""));
+            for(int i=0;i<scenes.DropDownItems.Count;i++)((ToolStripMenuItem)scenes.DropDownItems[i]).Checked=i==Config.Active&&Config.WallpaperFile=="";
+            tray.Text=Config.Active<0?"Umbra":("Umbra • "+(Config.WallpaperFile==""?Scene.Library[Config.Active].Title:"Мои обои")+(Engine.DesktopPaused?" • Пауза":""));
         }
         void ScheduleRetry(Exception e){
+            if(Config.WallpaperFile!=""&&e is MovieError){
+                Remove();Problem(e);return;
+            }
             Engine.Unmount();
             failures++;
             retryAt=Engine.Now+Math.Min(30,Math.Pow(2,Math.Min(5,failures)));
@@ -255,7 +262,7 @@ namespace Umbra
                     Engine.ResetDevice();
                     Engine.Refresh();
                 }
-                if(now>=cycleAt&&Config.Active>=0&&!Engine.DesktopPaused){
+                if(Config.WallpaperFile==""&&now>=cycleAt&&Config.Active>=0&&!Engine.DesktopPaused){
                     bool follow=Config.Active==Config.Current&&!Gallery.CanPaint;
                     Switch(Config.Next(1,true),follow);
                 }

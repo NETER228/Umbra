@@ -1,0 +1,25 @@
+float3 compose(float2 p,float2 uv){
+    float2 q=p*3.25;
+    float2 d=p-hand.xy;
+    q+=hand.z*bell(length(d)*4.8)*rot(d,1.38)*8;
+    [unroll]for(int i=0;i<8;i++){
+        float a=.27*T+i*3.71;
+        q+=.56*float2(sin(q.y+a),cos(q.x-a*.77));
+        q=rot(q,1.21);
+    }
+    float h=sin(q.x+.86*sin(q.y))+cos(q.y+.21*T);
+    float3 n=normalize(float3(ddx(h)*frame.y,-ddy(h)*frame.y,6));
+    float3 v=reflect(float3(0,0,-1),n);
+    float f=v.y+.23*sin(4*v.x+T*.21)+.36*v.z;
+    float3 tint=choose(float3(.71,.81,.88),float3(1,.55,.25),float3(.32,.44,1));
+    float3 c=.018+tint*(.028+.79*bell((f-.67)*3.7)+.35*bell((f+.61)*6));
+    c+=.41*bell((f+.22)*36)+.27*bell((f-.16)*76);
+    c+=tint*.29*pow(1-n.z,3);
+    return c*(1-.64*dot2(uv-.5));
+}
+
+float3 art(float2 p,float2 uv){
+    float4 mark=field(uv);
+    float3 col=compose(p+.021*mark.xy,uv);
+    return col*(1.-.36*mark.w)+.074*mark.z;
+}

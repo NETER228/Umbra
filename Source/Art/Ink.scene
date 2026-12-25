@@ -13,6 +13,7 @@ float3 art(float2 p,float2 uv) {
         float f=(float)j;
         float z=hash(26+f);
         float2 bird=centre+float2(.040*f,.048*sin(f*1.6)+.019*cos(f+T*.71));
+        bird.y+=.18*hand.z*bell(length(bird-hand.xy)*4)*(.57+z);
         float2 v=(q-bird)/(.014+.013*z);
         float flap=.22+.39*sin(T*3.4+f*3.5);
         float d=segDist(float2(abs(v.x),v.y),0,float2(.45,flap));
@@ -34,6 +35,12 @@ float3 art(float2 p,float2 uv) {
         float dd=length(v)-sz;
         float3 tint=lerp(float3(.65,.097,.142),float3(1,.58,.58),rnd.y);
         col=lerp(col,tint,cut(dd,.006+.003*z)*step(.39,rnd.w)*(.61+z*.41));
+    }
+    [unroll]for(int petal=0;petal<8;petal++){
+        float4 w=wakes[petal];
+        float2 leaf=rot(p-w.xy-float2(.093*sin(petal*4.+w.z*3),-.128*w.z)*w.z,T*3+petal);
+        float mask=aa(length(leaf*float2(1.9,1))-.014)*w.w;
+        col=lerp(col,float3(.92,.24,.31),mask);
     }
     col+=.036*(rnd4(floor(xy*frame.xy)).g-.5);
     col=choose(col,float3(.98,.85,.67)*col+float3(.041,.016,.01),float3(.09,.15,.25)*col.b+float3(.92,.56,.2)*saturate(col.r-col.g));

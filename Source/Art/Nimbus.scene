@@ -1,0 +1,26 @@
+float billow(float2 p){
+    float2 q=p*4;
+    return fine(q+noise2(q*.76+T*.023)*1.6)*.52+fine(q*7)*.09;
+}
+float3 compose(float2 p,float2 uv){
+    float3 tone=choose(float3(.8,.85,1),float3(1,.54,.32),float3(.28,.78,1));
+    float3 col=.006*tone;
+    float2 sun=lerp(float2(-.42,.37),hand.xy,hand.z);
+    [unroll]for(int k=0;k<3;k++){
+        float2 q=p+float2(.017*T+k*4.3,.19*k);
+        float h=billow(q);
+        float rim=p.y+.326+.056*cos(p.x*8+k)-.26*bell((p.x-.39+.24*k)*3)+.16*k-h;
+        float slope=clamp((-ddx(h)*sun.x+ddy(h)*sun.y)*frame.y*.045,-.36,.36);
+        float light=saturate(.67+rim*2.4+slope+.24*h+.47*bell(length(p-sun)*3.2));
+        float3 cloud=gradient3(light,tone*.075,tone*.62,1.2)* (1-.24*k);
+        cloud+=tone*.25*bell(rim*54);
+        col=lerp(col,cloud,aa(rim));
+    }
+    return col+tone*.19*hand.z*bell(length(p-sun)*4);
+}
+
+float3 art(float2 p,float2 uv){
+    float4 mark=field(uv);
+    float3 col=compose(p+.021*mark.xy,uv);
+    return col*(1.-.36*mark.w)+.074*mark.z;
+}

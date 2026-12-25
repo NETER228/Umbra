@@ -34,7 +34,7 @@ namespace Umbra
             random=Gpu.Data(256,256,data);
             empty=Gpu.Data(1,1,new byte[]{128,128,0,0});
         }
-        public string[] Names=> resources.Where(s=>!s.Contains(".") && s!="vs" && s!="AppIcon" && s!="Halation" && s!="Composite").OrderBy(s=>s).ToArray();
+        public string[] Names=> resources.Where(s=>!s.Contains(".") && s!="vs" && s!="AppIcon" && s!="Halation" && s!="Composite" && s!="Video").OrderBy(s=>s).ToArray();
         Texture Buffer(int w,int h,Texture exclude=null) {
             var b=buffers.Find(s=>s!=exclude&&s.W==w && s.H==h);
             if(b!=null)buffers.Remove(b);
@@ -92,7 +92,7 @@ namespace Umbra
             if(id==5)x=-x;
             if(id==13)x*=.41f;
             if(id==18)x=Math.Min(.222f,x);
-            if(id==14||id==16||id==19||icons==null||icons.Length==0)return x;
+            if(id>=LabelY.Length||id==14||id==16||id==19||icons==null||icons.Length==0)return x;
             float pad=Math.Min(.08f,radius*.48f);
             float dx=(id==6?.265f:id==0?.194f:.159f)+pad;
             float dy=(id==8?.15f:id==11||id==12||id==17?.126f:id==6?.087f:.059f)+pad;

@@ -1,0 +1,43 @@
+float3 compose(float2 p,float2 uv){
+    float3 sun=choose(float3(1,.149,.063),float3(.37,.68,1),float3(1,.58,.09));
+    float3 ink=float3(.015,.018,.036);
+    float wind=.18*sin(T*.94)+hand.z*(hand.x+.44*phase.x*hand.w);
+    float r=length(p-float2(-.124,.126));
+    float3 c=ink+sun*(.31+.21*fbm(p*4+T*.032)+.27*bell(r*2.6));
+    c=lerp(c,sun*1.21+.047,aa(r-.261));
+    c*=.93+.07*noise(float2(p.y*172,T*.023));
+    [unroll]for(int k=0;k<4;k++){
+        float x=p.x+.27*k;
+        float height=.282*bell((x-.51)*2.61)-.139-.095*k+.073*fbm(float2(x*13,2*k))+.026*sin(x*14);
+        c=lerp(c,ink+(.32-.065*k)*(.24+sun*.49),aa(p.y-height));
+    }
+    float2 q=p+float2(.18,.044);
+    float x=abs(q.x+.12*q.y);
+    float cloth=max(x-.049+.194*q.y+.003*sin(q.y*111),abs(q.y+.121)-.147);
+    float hat=max(abs(q.x)*.39+q.y-.117,.073-q.y);
+    float face=length((q-float2(0,.048))*float2(1,.75))-.029;
+    float arm=segDist(q,float2(.022,.016),float2(.066,-.104))-.024;
+    arm=min(arm,segDist(q,float2(-.029,.014),float2(-.072,-.089))-.023);
+    cloth=min(cloth,segDist(q,float2(-.03,-.104),float2(-.117,-.249))-.027);
+    float sword=segDist(q,float2(-.21,-.19),float2(.112,-.083))-.004;
+    float guard=segDist(q,float2(.065,-.127),float2(.045,-.075))-.006;
+    float sash=segDist(q,float2(-.008,.037),float2(-.095,.055+wind*.04))-.005;
+    sash=min(sash,segDist(q,float2(-.095,.055+wind*.04),float2(-.169,.042+wind*.061+.014*sin(T*3)))-.003);
+    float d=min(min(cloth,hat),min(face,min(arm,min(sword,min(sash,guard)))));
+    c=lerp(c,ink*.58+sun*.08*bell(d*155),aa(d));
+    [unroll]for(int j=0;j<5;j++){
+        float y=p.y+.348+j*.042;
+        float u=(p.x-(wind+.27*sin(T*1.7+p.x*9+j))*y*y*3)*97+j*83;
+        float h=.044+.15*hash(floor(u));
+        float blade=abs(frac(u)-.5)-.38*saturate(1-y/h);
+        float a=max(blade*.011,y-h);
+        c=lerp(c,ink*.46+sun*.44*bell((y-h)*22),aa(min(a,y)));
+    }
+    return c+sun*starGrid(p-float2(.031*T+wind*.045,-.022*T),23,.16,.035,3)*.84;
+}
+
+float3 art(float2 p,float2 uv){
+    float4 mark=field(uv);
+    float3 col=compose(p+.021*mark.xy,uv);
+    return col*(1.-.36*mark.w)+.074*mark.z;
+}

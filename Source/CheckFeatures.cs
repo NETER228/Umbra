@@ -81,7 +81,7 @@ namespace Umbra
                 g.TestClick("watch");
                 Assert(!app.Friends.Enabled&&app.Engine.Live.Shown==null&&app.Engine.Sample.Shown==null,"disconnect");
                 g.TestClick("page0");g.TestClick("filter0");
-                g.TestKey(Keys.PageDown);g.TestClick("wall0");g.TestKey(Keys.PageUp);g.TestClick("wall16");
+                g.TestClick("filter1");g.TestClick("wall0");g.TestClick("filter6");g.TestClick("wall16");
                 Console.WriteLine("OK: pages, filters, contacts, privacy, rotation, edit/delete, preview isolation and effect stack");
                 var painter=app.Engine.Painter;
                 using(var outp=painter.Gpu.Target(640,360,IntPtr.Zero)){

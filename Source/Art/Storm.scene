@@ -1,0 +1,26 @@
+float3 compose(float2 p,float2 uv){
+    float2 q=p*float2(2.4,4)+float2(.048*T,2);
+    float h=.19+.42*fbm(q)+.55*fine(q*1.6+noise2(q+T*.04)*.84);
+    float3 tint=choose(float3(.65,.7,.79),float3(1,.69,.47),float3(.43,.48,1));
+    float glow=bell(length((p+float2(.37,.054))*float2(1.7,5)));
+    float3 sky=lerp(tint*.16,tint+.14,smoothstep(.22,.88,1.14-h+.43*glow-.32*p.y));
+    sky+=tint*.19*bell((h-.58)*12)*glow;
+    float y=p.y+.17;
+    float pulse=hand.z*(.025+.975*hand.w)*(.72+.28*sin(T*7));
+    float bolt=abs(p.x-hand.x+.1*(noise(float2(y*14,floor(T*7)))-.5)+.047*(fbm(float2(y*95,T*4))-.5));
+    sky+=pulse*tint*(1.9*bell(bolt*540)+.7*bell(bolt*38)+.46*bell(bolt*5))*smoothstep(-.06,.08,.28+hand.y*.3-y);
+    float ridge=-.17-.064*sin(2.5*p.x)+.008*noise(float2(p.x*7,1));
+    float z=ridge-p.y;
+    float2 land=float2(p.x,1/max(.02,z+.08));
+    float grass=fine(land*float2(8,3)+float2(T*.067,0));
+    float3 meadow=choose(float3(.37,.405,.21),float3(.64,.36,.15),float3(.14,.28,.32));
+    meadow*=.38+grass*.65+.39*cos(p.x*4+z*13+T*.3)+.19*hash2(floor(uv*frame.xy));
+    meadow+=.11*tint*bell(z*28);
+    return lerp(sky,meadow,aa(-z))*(1-.59*dot2(uv-.5));
+}
+
+float3 art(float2 p,float2 uv){
+    float4 mark=field(uv);
+    float3 col=compose(p+.021*mark.xy,uv);
+    return col*(1.-.36*mark.w)+.074*mark.z;
+}

@@ -76,9 +76,9 @@ namespace Umbra
                 Pump(460);
                 Console.WriteLine("Window: "+ui.Bounds+" preview "+ui.PreviewRect+" zoom "+ui.Zoom);
                 Assert(engine.Small?.Image!=null,"Missing preview");
-                Assert(engine.Icons.Latest.Points.Length==pts.Length,"Icon reader worker");
+                engine.Icons.Request(); Thread.Sleep(350);Assert(engine.Icons.Latest.Points.Length==pts.Length,"Icon reader worker");
                 ui.Snapshot(Path.Combine(dir,"Window.png"));
-                ui.TestClick("wall10",true);Pump(160);
+                ui.TestClick("filter5",true);ui.TestClick("wall10",true);Pump(160);
                 ui.TestClick("apply",true);Pump(200);
                 Assert(opts.Active==10&&engine.Walls.Count==1,"Bloom on desktop");
                 CheckPixels(studio);
@@ -96,7 +96,7 @@ namespace Umbra
                 ui.TestClick("stay",true);Pump(430);
                 Assert(engine.Live.Shown!=null&&engine.Live.Shown.Name=="Друг","Private continuous signal");
                 ui.TestClick("watch",true);ui.TestClick("page0",true);
-                ui.TestClick("nextSheet",true);ui.TestClick("wall3",true);Pump(180);
+                ui.TestClick("filter2",true);ui.TestClick("wall3",true);Pump(180);
                 ui.TestClick("filter1",true);ui.TestClick("wall0",true);
                 ui.TestClick("apply",true);
                 Pump(350);
@@ -117,13 +117,13 @@ namespace Umbra
                 Assert(studio.Full&&engine.Large!=null,"Full preview");
                 Form.ActiveForm?.Close();
                 Pump(180);Assert(!studio.Full,"Full exit");
-                ui.TestClick("filter0",true);ui.TestClick("nextSheet",true);ui.TestClick("wall5",true);Pump(124);
+                ui.TestClick("filter2",true);ui.TestClick("wall5",true);Pump(124);
                 ui.TestClick("apply",true);
                 Pump(180);CheckPixels(studio);
                 Assert(opts.Active==5,"Scene change");
                 ui.TestClick("apply",true);Pump(150);
                 Assert(engine.Walls.Count==0&&opts.Active<0,"Remove");
-                ui.TestClick("wall0",true);ui.TestClick("apply",true);Pump(106);
+                ui.TestClick("filter1",true);ui.TestClick("wall0",true);ui.TestClick("apply",true);Pump(106);
                 ui.Close();Pump(86);
                 Assert(!ui.Visible&&engine.Walls.Count==1&&engine.Small==null,"Tray mode");
                 Console.WriteLine("Window commands, apply, pause, resize, full preview, switch, close to tray OK");

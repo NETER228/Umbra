@@ -24,11 +24,11 @@ namespace Umbra
         public bool Settings,FriendsPage;
         bool effectPanel;
         int sheet;
-        const int PerSheet=10;
+        int PerSheet=>Group==0?8:Group==7?6:10;
         public int Group;
         public float Zoom {get;private set;}
         public bool CanPaint=>Visible&&WindowState!=FormWindowState.Minimized&&!IsDisposed;
-        public bool ShowPreview=>CanPaint&&!Settings&&!FriendsPage&&!studio.Full;
+        public bool ShowPreview=>(!localPage||HasFile)&&CanPaint&&!Settings&&!FriendsPage&&!studio.Full;
         bool moving,keyboard,booted,exiting;
         Point anchor;
         readonly ToolTip help=new ToolTip{InitialDelay=540,ReshowDelay=140,AutoPopDelay=4200,ShowAlways=true};
@@ -54,7 +54,7 @@ namespace Umbra
             uint dpi=Win.GetDpiForWindow(Win.FindWindow("Progman",null));
             if(dpi<72)dpi=96;
             LayoutFor(work,zoom>0?zoom:dpi/96f,true);
-            InitContactFields();booted=true;
+            InitContactFields();EnableFiles();booted=true;
         }
         protected override CreateParams CreateParams {
             get {
@@ -153,12 +153,15 @@ namespace Umbra
         }
         protected override void OnMouseWheel(MouseEventArgs e) {
             base.OnMouseWheel(e);
-            if(e.Delta==0||Settings)return;
+            if(e.Delta==0||Settings||localPage)return;
             int by=e.Delta>0?-1:1;
             if(FriendsPage){ScrollContacts(by);return;}
             if(e.Y>440*Zoom)TurnSheet(by);
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key) {
+            if(key==(Keys.Control|Keys.O)){studio.Guard(Browse);return true;}
+            if(localPage&&key==Keys.Escape){ChangePage(false);return true;}
+            if(localPage&&!HasFile&&(key==Keys.Enter||key==Keys.F11||key==Keys.Space)){studio.Guard(Browse);return true;}
             if(FriendsPage){
                 if(key==Keys.Escape){if(keyPage)KeyPanel(false);else ChangePage(false);return true;}
                 if(ActiveControl is TextBox){
@@ -167,7 +170,7 @@ namespace Umbra
                 }
             }
             if(effectPanel&&key==Keys.Escape){SetEffects(false);return true;}
-            if(!Settings&&!FriendsPage&&(key==Keys.PageDown||key==Keys.PageUp)){
+            if(!localPage&&!Settings&&!FriendsPage&&(key==Keys.PageDown||key==Keys.PageUp)){
                 TurnSheet(key==Keys.PageDown?1:-1);return true;
             }
             if(key==Keys.Tab||key==(Keys.Shift|Keys.Tab)){
@@ -187,7 +190,7 @@ namespace Umbra
             }
             if(key==Keys.Escape){if(Settings){ChangePage(false);}else studio.HideWindow();return true;}
             if(!Settings&&!FriendsPage){
-                if(key==Keys.Left||key==Keys.Right){
+                if(!localPage&&(key==Keys.Left||key==Keys.Right)){
                     var ids=VisibleCards();if(ids.Length==0)return true;
                     int i=Array.IndexOf(ids,cfg.Current);
                     int n=(i+(key==Keys.Left?-1:1)+ids.Length)%ids.Length;
@@ -195,7 +198,7 @@ namespace Umbra
                 }
                 if(key==Keys.F11){studio.Guard(studio.Expand);return true;}
                 if(key==Keys.Space){TogglePreview();return true;}
-                if(key==Keys.Enter){if(CameraVisible)OpenCamera(false);else studio.Guard(()=>studio.Apply(cfg.Current));return true;}
+                if(key==Keys.Enter){if(CameraVisible)OpenCamera(false);else studio.Guard(()=>studio.Apply(cfg.Current,cfg.PreviewFile));return true;}
             }
             return base.ProcessCmdKey(ref msg,key);
         }
@@ -219,7 +222,7 @@ namespace Umbra
             base.Dispose(disposing);
         }
         public void SelectScene(int i) {
-            if(FriendsPage)ChangePage(false);
+            if(localPage||FriendsPage)ChangePage(false);
             cameraPanel=effectPanel=false;cfg.Current=i;PreviewPaused=false;
             FollowScene();
             if(Settings)Settings=false;
@@ -227,6 +230,8 @@ namespace Umbra
             studio.Changed();ClearHover();Invalidate();
         }
         public void ChangePage(bool settings) {
+            if(HasFile){cfg.PreviewFile="";engine.DropPreview();}
+            localPage=false;
             cameraPanel=effectPanel=false;Settings=settings;FriendsPage=false;
             if(keyPage)KeyPanel(false);
             PlaceContactFields();ClearHover();engine.Refresh();
@@ -234,9 +239,10 @@ namespace Umbra
             Invalidate();
         }
         void TogglePreview(){PreviewPaused=!PreviewPaused;engine.Refresh();Invalidate();}
-        int[] VisibleCards()=>Enumerable.Range(0,Scene.Library.Length).Where(i=>Group==0||Scene.Library[i].Group==Group||Group==4&&cfg.Looks[i].Favorite)
-            .OrderBy(i=>i<10?1000+i:i).ToArray();
+        int[] VisibleCards()=>Enumerable.Range(0,Scene.Library.Length).Where(i=>Group==0||Group==7&&i>=20||Scene.Library[i].Group==Group||Group==4&&cfg.Looks[i].Favorite)
+            .OrderBy(i=>i>=20?i-20:i<10?100+i:i+10).ToArray();
         public void FollowScene(){
+            localPage=false;
             int index=Array.IndexOf(VisibleCards(),cfg.Current);
             if(index<0){Group=0;index=Array.IndexOf(VisibleCards(),cfg.Current);}
             sheet=Math.Max(0,index/PerSheet);
@@ -275,8 +281,11 @@ namespace Umbra
             Header(c);
             if(Settings)SettingsBody(c);else if(FriendsPage)Contacts(c);else{
                 DrawPreview(c,true);
-                if(CameraVisible)Camera(c);else if(effectPanel)Effects(c);else Details(c);
-                Collection(c);
+                if(localPage)LocalBody(c);
+                else{
+                    if(CameraVisible)Camera(c);else if(effectPanel)Effects(c);else Details(c);
+                    Collection(c);
+                }
             }
             c.Stroke(new RectangleF(.6f,.6f,W-1.2f,H-1.2f),0x34353a,17,1.1f);
             if(keyboard){
@@ -291,7 +300,7 @@ namespace Umbra
             c.Edge(197,23,197,52,Stroke);
             string[] labels={"Галерея","Настройки","Друзья"};
             for(int i=0;i<3;i++){
-                bool on=i==2?FriendsPage:i==1?Settings:!Settings&&!FriendsPage;string key="page"+i;
+                bool on=i==2?FriendsPage:i==1?Settings:!Settings&&!FriendsPage&&!localPage;string key="page"+i;
                 var r=new RectangleF(i==0?220:i==2?346:486,18,i==0?118:i==2?132:144,38);
                 if(on||Hot(key))c.Box(r,on?Soft:Card,11);
                 int tint=on?Theme.Text:(Hot(key)?Theme.Text:Sub);
@@ -300,14 +309,18 @@ namespace Umbra
                 if(i==2&&studio.Friends.Online>0)c.Dot(r.Right-16,37,4,0x6edd9c);
                 int k=i;Target(key,r,()=>{if(k==2)OpenContacts();else ChangePage(k==1);});
             }
+            var files=new RectangleF(635,18,128,38);
+            if(localPage||Hot("files"))c.Box(files,localPage?Soft:Card,11);
+            c.Label("+  Мои обои",files,15,localPage?Accent:Theme.Text,1,1);
+            Target("files",files,LocalPage,"Видео и GIF с компьютера • Ctrl + O");
             if(cfg.Active>=0){
                 bool paused=cfg.Pause||engine.PowerPause||engine.AllCovered;
-                var r=new RectangleF(691,18,266,38);
+                var r=new RectangleF(770,18,192,38);
                 if(Hot("status"))c.Box(r,Card,11);
                 string status=cfg.Pause?"На паузе":engine.PowerPause?"Пауза от батареи":engine.AllCovered?"Автопауза":"На рабочем столе";
-                c.Dot(726,37,4,paused?Accent:0x72d9a0);
-                c.Label(status,new RectangleF(742,18,174,37),14,Sub,1);
-                c.Symbol(cfg.Pause?"play":"pause",933,37,17,Hot("status")?Accent:Sub,true);
+                c.Dot(781,37,4,paused?Accent:0x72d9a0);
+                c.Label(status,new RectangleF(792,18,140,37),13,Sub,1);
+                c.Symbol(cfg.Pause?"play":"pause",946,37,17,Hot("status")?Accent:Sub,true);
                 Target("status",r,studio.Pause,cfg.Pause?"Продолжить показ обоев":"Приостановить обои");
             }
             c.Edge(973,25,973,50,Stroke);
@@ -320,9 +333,10 @@ namespace Umbra
             c.Symbol(id,x,37,19,Hot(id)?Theme.Text:Sub,false,1.66f);Target(id,r,action,tip);
         }
         void DrawPreview(Canvas c,bool events) {
+            if(localPage&&!HasFile){EmptyPreview(c,events);return;}
             var r=PictureBox;
             c.Box(r,0x08090c,16);
-            Bitmap img=engine.Small?.Image??mini[cfg.Current];
+            Bitmap img=engine.Small?.Image??(localPage?null:mini[cfg.Current]);
             if(engine.Small?.Image!=null)c.NativeFrame(img,PreviewRect,16*Zoom);
             else if(img!=null)c.Picture(img,r,16);
             c.Stroke(r,0xffffff,16,1,29);
@@ -332,6 +346,13 @@ namespace Umbra
             c.Box(right,0x0a0c12,11,Hot("expand")?236:157);
             c.Symbol(PreviewPaused?"play":"pause",left.X+18.5f,left.Y+18.5f,18,Theme.Text,true);
             c.Symbol("expand",right.X+18.5f,right.Y+18.5f,18,Theme.Text,false,2.1f);
+            if(localPage){
+                if(events){
+                    Target("preview",left,TogglePreview,"Пауза просмотра • Пробел");
+                    Target("expand",right,studio.Expand,"На весь экран • F11");
+                }
+                return;
+            }
             if(cfg.Current==0){
                 var edit=new RectangleF(left.Right+8,left.Y,135,37);
                 c.Box(edit,0x090c13,11,Hot("camera")||CameraVisible?227:162);
@@ -359,7 +380,7 @@ namespace Umbra
             const float x=674,w=398;
             int idx=cfg.Current;
             var item=Scene.Library[idx]; var look=cfg.Looks[idx];
-            bool current=cfg.Active==idx;
+            bool current=cfg.Active==idx&&cfg.WallpaperFile=="";
             string category=Scene.Groups[item.Group].ToUpperInvariant();
             if(idx==0)category+="   /   ДЛЯ NeTeR";
             c.Symbol("spark",x+8,99,16,Accent);
@@ -384,7 +405,7 @@ namespace Umbra
                 Target(id,chip,()=>{look.Palette=number;LoadPreview(idx);studio.Changed();},item.Tones[i]);
             }
             c.Edge(x,263,x+w,263,0x292a31);
-            DrawSwitch(c,"mouse","Реакция на мышь",x,268,w,look.Mouse,true,()=>{look.Mouse=!look.Mouse;if(!look.Mouse&&look.Has(3))look.Toggle(3);studio.Changed();});
+            DrawSwitch(c,"mouse","Реакция на мышь",x,268,w,look.Mouse,true,()=>{look.Mouse=!look.Mouse;if(!look.Mouse&&look.Has(3))look.Toggle(3);studio.Changed();},look.Mouse?Scene.Gestures[idx]:"");
             string note=engine.Icons.Latest.Error?"Недоступно":(item.UsesIcons&&look.Icons?"Значков  "+engine.Icons.Latest.Points.Length:"");
             DrawSwitch(c,"tiles","Учитывать значки",x,310,w,look.Icons,item.UsesIcons,()=>{look.Icons=!look.Icons;studio.Changed();},note);
             var apply=new RectangleF(x,373,w,53);
@@ -419,8 +440,8 @@ namespace Umbra
                 c.Label((sheet+1)+" / "+pages,new RectangleF(255,451,52,36),14,Sub,1,1);
             }
             float x=1072;
-            float[] widths={60,86,99,114,42,118,76};
-            foreach(int i in new[]{4,3,2,1,6,5,0}){
+            float[] widths={56,83,97,111,42,108,71,73};
+            foreach(int i in new[]{4,3,2,1,6,5,7,0}){
                 x-=widths[i];
                 var b=new RectangleF(x,452,widths[i],35);
                 string key="filter"+i;
@@ -440,7 +461,9 @@ namespace Umbra
             items=items.Skip(sheet*PerSheet).Take(PerSheet).ToArray();
             for(int n=0;n<items.Length;n++){
                 int i=items[n];var scene=Scene.Library[i];string key="wall"+i;
-                var r=new RectangleF(32+(n%5)*211,504+(n/5)*125,196,110);
+                int columns=PerSheet/2;
+                float pitch=1055f/columns;
+                var r=new RectangleF(32+(n%columns)*pitch,504+(n/columns)*125,pitch-15,110);
                 bool selected=i==cfg.Current;
                 if(selected||Hot(key)){
                     var b=r;b.Inflate(3.1f,3.1f);c.Stroke(b,selected?Accent:0x848692,15,selected?2.1f:1.55f);
@@ -461,7 +484,7 @@ namespace Umbra
                     c.Dot(r.Right-20,r.Y+20,12,0x0f1012,191);
                     c.Symbol("heart",r.Right-20,r.Y+20,14,Accent,true);
                 }
-                if(i==cfg.Active){
+                if(i==cfg.Active&&cfg.WallpaperFile==""){
                     c.Dot(r.X+16,r.Y+16,7,0x101116,201);c.Dot(r.X+16,r.Y+16,3.7f,0x75e7a6);
                 }
                 Target(key,r,()=>SelectScene(i),scene.Title);

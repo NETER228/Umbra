@@ -5,6 +5,7 @@
 *.bak
 *.log
 *.zip
+/Preview/*.mp4
 *.user
 .vs/
 bin/

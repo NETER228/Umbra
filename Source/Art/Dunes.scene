@@ -58,6 +58,12 @@ float3 art(float2 p,float2 uv) {
     }
     float dust=starGrid(p-.029*dunesIcons.xy-float2(T*.073,.017*sin(p.x*11.+T)),53,.12,.064,1.128);
     col+=.37*dust*float3(1.,.63,.19)*bell((q.y+.22)*5.);
+    [unroll]for(int k=0;k<8;k++){
+        float4 w=wakes[k];
+        float2 a=p-w.xy-float2(.26*w.z,.066*sin(w.z*3));
+        float grit=starGrid(a,72,.72,.07,k+4);
+        col+=float3(1,.64,.27)*w.w*bell(length(a*float2(6,23)))*(.14+grit)*exp2(-w.z*2);
+    }
     float3 dawn=col.bgr*float3(.81,.97,1.17);
     float3 dusk=col*float3(.34,.51,.73)+float3(.027,.047,.318)*col.r+float3(.48,.53,.74)*smoothstep(.84,.9,col.g);
     float skyWake=starGrid(p-.043*dunesIcons.xy-float2(.076*T,.01*sin(T)),41,.67,.092,2.7)*dunesIcons.z;

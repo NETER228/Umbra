@@ -31,7 +31,16 @@ namespace Umbra
                 State=new Motion((float)w/h);
             }catch{Dispose();throw;}
         }
-        public void Draw(Options cfg,int index,double dt,double seconds,IconSnapshot positions,PointF? cursor,Announcer notice=null) {
+        public void Draw(Options cfg,int index,double dt,double seconds,IconSnapshot positions,PointF? cursor,Announcer notice=null,Movie movie=null) {
+            if(movie!=null){
+                var constants=State.Values;
+                Array.Clear(constants,0,constants.Length);
+                constants[0]=Output.W;constants[1]=Output.H;constants[3]=(float)Output.W/Output.H;
+                constants[9]=1;
+                constants[210]=(float)movie.Frame.W/movie.Frame.H;
+                painter.Gpu.Draw(Output,"Video",constants,null,null,movie.Frame,null);
+                Finish();return;
+            }
             var look=cfg.Looks[index];
             string id=Scene.Library[index].Id;
             if(look.Icons && used!=positions){
@@ -50,6 +59,9 @@ namespace Umbra
             data[8]=look.Palette;data[9]=Options.Levels[cfg.Brightness];
             data[209]=look.Stack;data[197]=look.Strength*.5f;
             painter.Draw(Output,id,data,active,notice?.Shown,notice?.ShownAge??0);
+            Finish();
+        }
+        void Finish(){
             if(Output.Chain==IntPtr.Zero) Image=painter.Gpu.Snapshot(Output,Image);
             else {
                 painter.Gpu.Present(Output,First);
@@ -88,7 +100,6 @@ namespace Umbra
         public Engine(Options cfg){
             Config=cfg;
             Painter=new Painter();
-            Icons.Request();
         }
         public void ResetDevice(){
             ClearDisplays();
@@ -100,18 +111,25 @@ namespace Umbra
             Unmount();DropPreview();
             Large?.Dispose();Large=null;
         }
+        Movie desktopMovie,previewMovie;
+        public void OpenPreview(string path,int width,int height){
+            var next=new Movie(Painter.Gpu,path,width,height);
+            DropPreview();previewMovie=next;
+        }
         public void DropPreview(){
+            previewMovie?.Dispose();previewMovie=null;
             Small?.Dispose();Small=null;
         }
         public void Unmount(){
             foreach(var w in Walls)w.Dispose();
-            Walls.Clear();AllCovered=false;
+            desktopMovie?.Dispose();desktopMovie=null;Walls.Clear();AllCovered=false;
         }
         public void Attach(){
             if(Config.Active<0)return;
             var parent=DesktopLayer.FindSurface(out var host);
             var screens=Config.AllMonitors?Screen.AllScreens:new[]{Screen.PrimaryScreen};
             var next=new List<Playback>();
+            Movie file=null;
             try {
                 foreach(var display in screens) {
                     var r=display.Bounds;
@@ -120,17 +138,19 @@ namespace Umbra
                     int w=Math.Max(1,(int)Math.Round(r.Width*factor)),h=Math.Max(1,(int)Math.Round(r.Height*factor));
                     var player=new Playback(Painter,display,w,h,parent,host);
                     next.Add(player);
-                    player.Draw(Config,Config.Active,.04,SceneTime,Icons.Latest,null);
+                    if(file==null&&Config.WallpaperFile!="")file=new Movie(Painter.Gpu,Config.WallpaperFile,w,h);
+                    player.Draw(Config,Config.Active,.04,SceneTime,Icons.Latest,null,null,file);
                 }
             }catch{
-                foreach(var w in next)w.Dispose();
+                file?.Dispose();foreach(var w in next)w.Dispose();
                 throw;
             }
-            Unmount();Walls.AddRange(next);
+            Unmount();desktopMovie=file;Walls.AddRange(next);
             Dirty=true;nextStatus=0;
         }
         public void SetBig(IntPtr hwnd,Screen display){
             Large?.Dispose();Large=null;
+            if(hwnd==IntPtr.Zero){previewMovie?.Dispose();previewMovie=null;}
             if(hwnd!=IntPtr.Zero){
                 double factor=Painter.Gpu.Software?Math.Min(1,768.0/display.Bounds.Width):1;
                 Large=new Playback(Painter,display,(int)(display.Bounds.Width*factor),(int)(display.Bounds.Height*factor),previewWindow:hwnd);
@@ -144,6 +164,7 @@ namespace Umbra
             next=(next<t-1.0/rate?t:next)+1.0/rate;
             return true;
         }
+        public event Action<Exception> PreviewError;
         public bool Tick(Rectangle preview,bool previewPaused,Screen previewScreen) {
             double now=Now;
             bool small=preview.Width>0&&preview.Height>0&&Large==null;
@@ -160,23 +181,31 @@ namespace Umbra
                     if(!w.Covered)AllCovered=false;
                 }
             }
+            bool custom=Config.WallpaperFile!="",local=Config.PreviewFile!="";
             bool play=Config.Active>=0&&Walls.Count>0&&!DesktopPaused;
             bool showing=wantsPreview&&!previewPaused&&!Locked;
             Live.Tick(now,secs,play);Sample.Tick(now,secs,showing);
             if(play||showing)SceneTime+=secs*Options.Speeds[Config.Tempo];
             if(now>=nextIcons && !Locked &&
-                ((play&&Config.Looks[Config.Active].Icons) || (showing&&Config.Looks[Config.Current].Icons) || Dirty&&
-                ((Config.Active>=0&&Config.Looks[Config.Active].Icons)||(wantsPreview&&Config.Looks[Config.Current].Icons)))){
+                ((play&&!custom&&Config.Looks[Config.Active].Icons) || (showing&&!local&&Config.Looks[Config.Current].Icons) || Dirty&&
+                ((Config.Active>=0&&!custom&&Config.Looks[Config.Active].Icons)||(wantsPreview&&!local&&Config.Looks[Config.Current].Icons)))){
                 Icons.Request();nextIcons=now+1.23;
             }
             Point mouse=default;
-            if(((play||Dirty)&&Config.Active>=0&&Config.Looks[Config.Active].Mouse)||((showing||Dirty&&wantsPreview)&&Config.Looks[Config.Current].Mouse))
+            if(((play||Dirty)&&Config.Active>=0&&!custom&&Config.Looks[Config.Active].Mouse)||((showing||Dirty&&wantsPreview)&&!local&&Config.Looks[Config.Current].Mouse))
                 Win.GetCursorPos(out mouse);
-            if(Config.Active>=0 && Walls.Count>0 && !Locked && (Dirty || play&&Due(now,ref nextWall,Fps))) {
+            if(play&&custom)desktopMovie.Advance(Painter.Gpu,secs);
+            if(showing&&local&&previewMovie!=null){
+                try{previewMovie.Advance(Painter.Gpu,secs);}
+                catch(MovieError e){
+                    Config.PreviewFile="";DropPreview();PreviewError?.Invoke(e);return false;
+                }
+            }
+            if(Config.Active>=0 && Walls.Count>0 && !Locked && (Dirty || play&&Due(now,ref nextWall,custom?Math.Min(Fps,Movie.Rate):Fps))) {
                 foreach(var w in Walls){
                     if(w.Covered&&!Dirty)continue;
                     var pt=Playback.Pointer(mouse,w.Display.Bounds);
-                    w.Draw(Config,Config.Active,Math.Min(.12,now-lastWall),SceneTime,Icons.Latest,pt,Live);
+                    w.Draw(Config,Config.Active,Math.Min(.12,now-lastWall),SceneTime,Icons.Latest,pt,Live,desktopMovie);
                     FrameCount++;
                 }
                 lastWall=now;
@@ -184,11 +213,19 @@ namespace Umbra
             bool changed=false;
             if(wantsPreview && !Locked && (Dirty || showing && Due(now,ref nextSmall,Large!=null?Fps:Math.Min(24,Fps)))){
                 if(small&&(Small==null||Small.Output.W!=preview.Width||Small.Output.H!=preview.Height||Small.Display.DeviceName!=previewScreen.DeviceName)){
-                    DropPreview(); Small=new Playback(Painter,previewScreen,preview.Width,preview.Height);
+                    Small?.Dispose(); Small=new Playback(Painter,previewScreen,preview.Width,preview.Height);
                 }
                 var surface=Large??Small;
                 var rc=Large==null?preview:surface.Display.Bounds;
-                surface.Draw(Config,Config.Current,Math.Min(.12,now-lastSmall),SceneTime,Icons.Latest,Playback.Pointer(mouse,rc),Sample);
+                if(local){
+                    try{
+                        if(previewMovie==null)previewMovie=new Movie(Painter.Gpu,Config.PreviewFile,surface.Output.W,surface.Output.H);
+
+                    }catch(MovieError e){
+                        Config.PreviewFile="";DropPreview();PreviewError?.Invoke(e);return false;
+                    }
+                }
+                surface.Draw(Config,Config.Current,Math.Min(.12,now-lastSmall),SceneTime,Icons.Latest,Playback.Pointer(mouse,rc),Sample,local?previewMovie:null);
                 lastSmall=now;PreviewCount++;
                 changed=true;
             }

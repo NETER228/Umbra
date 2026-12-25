@@ -73,7 +73,8 @@ float3 art(float2 p,float2 uv) {
     float2 flare=q-sun.xy*1.02;
     col+=gleam*(.66*bell(length(flare)*9.1)+.26*bell(length(flare)*3.1)+1.2*bell(length(flare)*62.));
     col+=gleam*.38*bell(dot(flare,float2(-.36,.93))*126)*bell(length(flare)*2.1);
-    float2 mc=float2(-.233*A+.056*cos(T*.123),-.168+.16*sin(T*.123))+mouse*.084;
+    float2 mc=float2(-.233*A+.056*cos(T*.123),-.168+.16*sin(T*.123));
+    mc=lerp(mc,hand.xy+.098*unitv(T*1.35),.86*hand.z);
     float2 u=(p-mc)/(.067*min(1.,A/1.49));
     float m=length(u);
     if(m<1.09){

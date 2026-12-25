@@ -164,7 +164,7 @@ float3 ladder(float3 c,float3 o,float3 v,float maxDist){
 float3 art(float2 p,float2 uv){
     float4 ic=field(uv);
     float2 m=hand.xy*hand.z;
-    float3 eye=float3(.517+.317*sin(.092*T)+m.x*.598,1.39+.031*sin(T*.24)+m.y*.211,.106*cos(T*.12));
+    float3 eye=float3(.517+.317*sin(.092*T)+m.x*.18,1.39+.031*sin(T*.24)+m.y*.211,.106*cos(T*.12));
     float3 v=normalize(float3(p.x,p.y-.071,.714));
     v.xz=rot(v.xz,.136+.077*m.x+.027*sin(T*.083));
     float tanY=v.y;
@@ -179,7 +179,7 @@ float3 art(float2 p,float2 uv){
         float2 xz=water.xz;
         float2 surf=noise2(xz*float2(1.78,4.27)+float2(T*.15,T*.37))-.5;
         float2 rel=noise2(xz*float2(5.,11.)+surf*.72-float2(T*.32,T*.65))-.5;
-        float2 turbulence=ripples(p,.288,138.);
+        float2 turbulence=ripples(p,.288,138.)*(1+1.6*hand.w);
         float d=length(p-hand.xy);
         turbulence+=hand.z*.28*unitv(atan2(p.y-hand.y,p.x-hand.x))*sin(144*d-T*4.)*bell(d*7.);
         float2 ripple=surf*.043+.027*rel+.095*turbulence+.037*ic.xy;

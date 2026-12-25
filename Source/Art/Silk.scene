@@ -42,7 +42,11 @@ float3 art(float2 p,float2 uv) {
     float2 d=p-hand.xy;
     float pull=bell(length(d)*3.65)*hand.z;
     float2 q=p+ic.xy*.036-.38*d*pull;
-    q+=.011*ripples(q,.17,113);
+    [unroll]for(int k=0;k<8;k++){
+        float4 w=wakes[k];
+        float distance=abs(p.x-w.x);
+        q.y+=.047*sin(22*distance-15*w.z)*bell((distance-w.z*.56)*7)*exp2(-w.z*3)*w.w;
+    }
     q=rot(q,-.245+.13*hand.x*hand.z);
     q*=.94*min(1.11,1.94/A);
     q.y+=.083*sin(q.x*4+T*.26);

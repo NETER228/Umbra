@@ -1,0 +1,24 @@
+float3 compose(float2 p,float2 uv){
+    float3 red=choose(float3(1,.23,.27),float3(.28,.39,1),float3(1,.51,.12));
+    float2 q=floor(p*242)/242;
+    float h=fbm(rot(q,-.57)*float2(5,2.4)+T*.021)+noise(q*36)*.034;
+    float3 c=float3(.072,.093,.132)+h*.072;
+    c+=red*(.18*step(.52,h)+.22*step(.59,h)+.16*step(.67,h))*(1-uv.x*.34);
+    [unroll]for(int i=-1;i<2;i++){
+        float x=.34*i;
+        float y=.255-.142*abs(i)+.047*i;
+        float near=hand.z*bell((hand.x-x)*5.8);
+        float2 v=rot(p-float2(x,y),i*.079);
+        float d=min(segDist(v,float2(0,-1),float2(0,.074)),segDist(v,float2(-.112,0),float2(.112,0)));
+        float intensity=.64+.15*sin(T*1.6+i)+near*1.35;
+        c+=intensity*(red*(.47*bell(d*36)+.74*bell(d*121)+.2*bell(d*5))+.94*aa(d-.004));
+    }
+    float ground=p.y+.4-.047*sin(p.x*4)-.041*fbm(p*14);
+    return lerp(c,float3(.039,.042,.068),aa(ground));
+}
+
+float3 art(float2 p,float2 uv){
+    float4 mark=field(uv);
+    float3 col=compose(p+.021*mark.xy,uv);
+    return col*(1.-.36*mark.w)+.074*mark.z;
+}

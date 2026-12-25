@@ -53,6 +53,7 @@ namespace Umbra
         }
         public void ClearSensitiveInput(){if(keyPage)KeyPanel(false);}
         void OpenContacts(){
+            if(localPage)ChangePage(false);
             cameraPanel=effectPanel=Settings=false;
             FriendsPage=true;
             engine.DropPreview();

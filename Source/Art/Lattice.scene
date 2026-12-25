@@ -1,0 +1,22 @@
+float3 compose(float2 p,float2 uv){
+    float3 tint=choose(float3(.96,.97,1),float3(.19,.89,1),float3(.94,.38,1));
+    float3 c=0;
+    [unroll]for(int i=0;i<3;i++){
+        float x=p.x+.03*T;
+        float y=p.y+.24*i-.21-.126*sin(x*3+T*.54+i*2)-.048*sin(8*x-.36*T);
+        float2 d=p-hand.xy;
+        y+=.19*hand.z*bell(length(d)*4)+.04*ripples(p,.36,73).y;
+        float2 q=float2(x+.069*sin(y*13+T*.4),y+.061*sin(y*8+T*.31+i))*float2(58,52);
+        float2 spot=frac(q)-.5;
+        float k=bell(y*5);
+        float r=.074+.075*k;
+        c+=tint*(cut(length(spot)-r,PX*39)+.19*bell(length(spot)*4))*k*(1-.27*i);
+    }
+    return c;
+}
+
+float3 art(float2 p,float2 uv){
+    float4 mark=field(uv);
+    float3 col=compose(p+.021*mark.xy,uv);
+    return col*(1.-.36*mark.w)+.074*mark.z;
+}

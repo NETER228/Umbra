@@ -52,18 +52,19 @@ float3 art(float2 p,float2 uv){
     float2 pointer=p-hand.xy;
     float v=hand.z*bell(length(pointer)*7.);
     float2 q=p+.028*icon.xy;
-    q.x-=pointer.x*v*1.6;
+    float hold=hand.z*cut(abs(pointer.x)-.105,.014)*cut(abs(pointer.y)-.121,.02);
+    float clock=lerp(T,floor(T*.42)/.42,step(.5,hold));
     float2 par=hand.z*hand.xy;
     float3 c=phosphor*.009;
     c+=stream(q+par*.014,77.,19.,1.14,T*.65,phosphor)*.154;
     c+=stream(q+par*.022,49.,5.77,.426,T,phosphor)*.41;
-    c+=stream(q+par*.044,32.,85.3,.142,T,phosphor)*1.13;
+    c+=stream(q+par*.044,32.,85.3,.142,clock,lerp(phosphor,1,hold*.66))*1.13;
     c+=stream(q+par*.062,18.,71.,1.13,T*.89,phosphor)*.117;
     float2 n=(uv-.5)*float2(.85,1.);
     c*=1.-.71*dot2(n);
     c+=.063*phosphor*bell((frac(uv.y*.6-T*.242)-.49)*13.);
     c+=phosphor*(.084*icon.z+.2*bell((icon.z-.44)*32.));
     c*=1.-.82*icon.w;
-    c+=phosphor*hand.z*(.25*bell((length(pointer)-.073)*137)+.44*bell(length(pointer)*14));
+    c+=phosphor*(.1*hold+.42*hand.z*bell(boxDist(pointer,float2(.105,.121))*296));
     return c*(.947+.073*cos(uv.y*frame.y*PI));
 }

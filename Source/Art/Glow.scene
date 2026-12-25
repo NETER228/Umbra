@@ -22,6 +22,7 @@ float3 art(float2 p,float2 uv){
     float3 dark=choose(float3(.007,.005,.033),float3(.036,.004,.014),float3(.001,.016,.028));
     float3 c=dark*(.25+.8*bell(r*2.7));
     float2 beacon=unitv(-1.6+1.01*sin(.71*t)+mouse.x*1.39);
+    beacon=lerp(beacon,normalize(hand.xy-center+.00001),hand.z);
     float hot=pow(saturate(dot(beacon,dir)),7.);
     float f=pow(saturate(.54-dir.y*.48),4.);
     float spot=pow(saturate(.5+.5*dot(dir,unitv(t*.96+.91+mouse.y*3.))),25.);
@@ -59,6 +60,6 @@ float3 art(float2 p,float2 uv){
     c+=reflected;
     float glint=bell((ico.z-.58)*42.)*(.37+.36*dot(ico.xy,beacon));
     c+=tint*(glint*.48+.068*ico.w);
-    c+=tint*.11*hand.z*bell(length(p-hand.xy)*6.);
+    c+=bright*hand.z*bell(length(v-beacon*radius)*42)+tint*.39*hand.z*bell(length(v+beacon*radius*.71)*17)*inside;
     return 1.-exp2(-max(c,0)*1.78);
 }

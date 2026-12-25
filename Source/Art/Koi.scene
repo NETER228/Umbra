@@ -142,6 +142,11 @@ float3 art(float2 p,float2 uv) {
     col=lerp(col,ground.rgb,ground.a);
     col+=float3(.61,.91,.92)*(.17*bell((ic.z-.57-.044*sin(T*2.3))*43.)+.07*bell((ic.z-.42)*42.));
     col+=float3(.93,1,.75)*starGrid(p+flow*.017,22.,.19,.035,3)*(.57+.41*sin(2*T+floor(p.x*22)));
+    [unroll]for(int k=0;k<8;k++){
+        float4 w=wakes[k];
+        float2 pellet=w.xy+.027*unitv(k*4.8)*w.z;
+        col=lerp(col,float3(1,.68,.26),aa(length(p-pellet)-.005)*w.w*saturate(1-w.z*.64));
+    }
     float3 amber=col*float3(1.12,.99,.81)+float3(.4,.1,.02)*col.g*.43;
     float3 night=col*float3(1.,.66,.88)+float3(.03,.02,.28)*col.g;
     return choose(col,amber,night)*(1.-.45*dot2(uv-.5))*(1.-.42*ic.w);
