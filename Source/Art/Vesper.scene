@@ -27,7 +27,13 @@ float3 art(float2 p,float2 uv){
     float3 glow=nave(samplePoint,3.8+diffuse*.35)*.24+nave(samplePoint,5.7+diffuse*.15)*.37+nave(samplePoint,7.23)*.39;
     float shadow=fbm(samplePoint*31.)-.5;
     float flicker=.8+.23*sin(T*.5+q.x*4.+.72*sin(T*.17));
-    float3 c=glass*(.84+shadow*.17);
+    float3 c=glass*(.72+shadow*.33);
+    float luminance=dot(glass,float3(.3,.57,.13));
+    float2 uneven=noise2(samplePoint*33)-.5;
+    float prismLight=noise(samplePoint*89+uneven*4.);
+    c*=.92+.19*prismLight;
+    c+=glass*glass*.67*smoothstep(.31,.77,luminance);
+    c+=glow*.21*bell((luminance-.63)*13.);
     c+=pow(saturate(glow),1.72)*float3(.61,.96,1.17)*(.41+.6*flicker);
     float2 ray=float2(q.x-.43*q.y+.24*m.x,.476-q.y);
     float s=.24+.171*sin(T*.146)+.52*m.x;
@@ -35,11 +41,24 @@ float3 art(float2 p,float2 uv){
     float stripes=noise(float2(u*44.,T*.079))*.38+noise(float2(u*13.7,T*.135))*.62;
     float shafts=.77*bell((u-.134)*17.)+.83*bell((u-.449)*11.)+.53*bell((u+.472)*10.)+.65*bell((u+.067)*25.);
     shafts*=stripes*stripes*smoothstep(-.46,.162,q.y)*(1.-smoothstep(.225,.52,q.y));
+    float2 source=float2(.019,.213);
+    float3 lightSpill=0;
+    [unroll]for(int k=1;k<=6;k++){
+        float f=k/7.;
+        float2 shaftPoint=lerp(q,float2(source.x+.27*m.x,source.y),f*.71);
+        shaftPoint.x+=.035*sin(T*.24)*f;
+        float3 pane=nave(shaftPoint,3.25);
+        lightSpill+=pane*pane*(1.-.66*f);
+    }
+    c+=lightSpill*(.078+.14*stripes)*smoothstep(-.43,.17,q.y);
     c+=float3(1.,.353,.197)*shafts;
     c+=float3(1,.17,.126)*bell(length((q-float2(.08,.182))*float2(2.6,2.1)))*.061;
     if(floorTile){
         c*=float3(.664,.53,.73)*(.71+.31*noise(samplePoint*float2(251.,44.)))*(1.-grout*.57);
-        c+=.079*glow;
+        float wet=fine(samplePoint*float2(29,86));
+        c+=glow*(.147+.26*wet);
+        c+=lightSpill*.084*wet;
+        c*=1-.33*grout;
     }
     float2 dust=p+float2(.006*T,-.009*T)+ic.xy*.026;
     float flecks=starGrid(dust,25.,.36,.043,28.)+starGrid(dust+float2(.012*cos(T*.29),.014*T),10.,.21,.04,58.);

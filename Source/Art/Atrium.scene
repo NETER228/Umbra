@@ -103,11 +103,19 @@ float3 masonry(float3 posW,float3 n,float t,float type){
     float damp=exp2(-max(0.,posW.y)*1.6);
     float bleach=.69+.19*n.x+.095*n.y-.113*n.z;
     float3 c=lerp(shadow,plaster,saturate(bleach-.47*damp-.25));
-    c*=.93+.064*grain;
+    float2 tilePos=frac(xy/tile+.5)-.5;
+    float border=.5-min(abs(tilePos.x),abs(tilePos.y));
+    float polished=bell((border-.455)*44)*saturate(.47+tilePos.x-tilePos.y);
+    float micro=noise(xy*64+3.);
+    c*=.83+.104*grain+.082*micro;
+    c+=sun*polished*.119*saturate(1-t*.073);
+    c*=1.-.21*exp2(-abs(edges)*6.)*step(type,.1);
     c+=sun*light*(.085+.75*saturate(dot(n,normalize(float3(1.,.767,-.615)))));
     c+=.053*sun*bell((posW.y-.75)*.83);
     float burn=shimmer(xy+posW.z*.36);
-    c+=shadow*damp*(burn*.55+.099);
+    c+=shadow*damp*(burn*.52+.06);
+    c+=sun*damp*.27*poolLight(xy*4.6+posW.z,T*.63);
+    c+=float3(.17,.51,.57)*damp*.13*grain;
     c*=1.-.164*lines-.139*trim;
     c*=1.-.39*exp2(-abs(ROOF-posW.y)*5.);
     c*=1.-.37*exp2(-abs(posW.y)*17.);
@@ -198,7 +206,11 @@ float3 art(float2 p,float2 uv){
         pool+=shine*(.154+.378*bright)*chroma;
         pool*=1.-lines*.206;
         float fresnel=.14+.74*pow(saturate(1.+v.y),3.7);
-        c=lerp(pool,reflection,fresnel);
+        pool+=shine*.33*poolLight(floorPos*4.2,T*.7)*(.48+bright);
+        float viewAngle=saturate(-v.y);
+        float3 through=pool*exp2(-float3(.68,.23,.14)*(.44+.24/max(.08,viewAngle)));
+        c=lerp(through,reflection,fresnel);
+        c+=shine*.19*pow(saturate(.66+rel.y),8.)*glare;
         c+=.081*glare+.145*shine*bell((ic.z-.57)*28.);
     }else{
         c=masonry(hit,n,t,type);

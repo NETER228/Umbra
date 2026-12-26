@@ -1,26 +1,50 @@
-float billow(float2 p){
-    float2 q=p*4;
-    return fine(q+noise2(q*.76+T*.023)*1.6)*.52+fine(q*7)*.09;
-}
-float3 compose(float2 p,float2 uv){
-    float3 tone=choose(float3(.8,.85,1),float3(1,.54,.32),float3(.28,.78,1));
-    float3 col=.006*tone;
-    float2 sun=lerp(float2(-.42,.37),hand.xy,hand.z);
-    [unroll]for(int k=0;k<3;k++){
-        float2 q=p+float2(.017*T+k*4.3,.19*k);
-        float h=billow(q);
-        float rim=p.y+.326+.056*cos(p.x*8+k)-.26*bell((p.x-.39+.24*k)*3)+.16*k-h;
-        float slope=clamp((-ddx(h)*sun.x+ddy(h)*sun.y)*frame.y*.045,-.36,.36);
-        float light=saturate(.67+rim*2.4+slope+.24*h+.47*bell(length(p-sun)*3.2));
-        float3 cloud=gradient3(light,tone*.075,tone*.62,1.2)* (1-.24*k);
-        cloud+=tone*.25*bell(rim*54);
-        col=lerp(col,cloud,aa(rim));
-    }
-    return col+tone*.19*hand.z*bell(length(p-sun)*4);
-}
-
+// Backlit towers, with cloud depth evaluated along each camera ray.
 float3 art(float2 p,float2 uv){
-    float4 mark=field(uv);
-    float3 col=compose(p+.021*mark.xy,uv);
-    return col*(1.-.36*mark.w)+.074*mark.z;
+    float4 marks=field(uv);
+    p+=.022*marks.xy;
+    float3 tint=choose(float3(.79,.85,1),float3(1,.54,.32),float3(.28,.78,1));
+    float2 sun=lerp(float2(-.15,.39),hand.xy,hand.z);
+    float3 light=normalize(float3(sun-p,.26));
+    float glare=bell(length(sun-p)*3.25);
+    float haze=bell(length(sun-p)*1.61);
+    float3 sky=tint*(.009+.064*glare+.067*haze+.052*bell((p.y+.15)*4));
+    sky+=tint*haze*.035*fine(p*float2(7,22)+T*.017);
+    float3 cold=tint*float3(.22,.24,.31);
+    float3 warm=lerp(tint,1.,.53);
+    float jitter=.39+.22*interleave(uv);
+    float3 c=0;
+    float trans=1;
+    float crest=-.032+.164*sin(2.86*p.x+.24)+.092*cos(p.x*7.7+2.33)+.052*sin(p.x*13.9+.71);
+    float drift=T*.054;
+    [loop]for(int i=0;i<54;i++){
+        float z=(i+jitter)/54.;
+        float3 v=float3(p.x,p.y,z);
+        float3 q=v*float3(5.2,5.8,4.7)+float3(drift,4.7-.014*T,1.14);
+        float top=crest-.66*sq(z-.64)-.13*sq(z-1.)+.105*sin(p.x*6+z*9);
+        float bound=top-p.y;
+        if(bound<-.4)continue;
+        float n=cumulus(q);
+        float puff=airNoise(q*3.1+1.12);
+        n+=.095*(puff-.5);
+        float density=bound+.69*(n-.49);
+        if(density<=0)continue;
+        float illum=sunlightThrough(q,light,n);
+        float rim=exp2(-density*41.);
+        float height=saturate(.69+p.y*1.16+.31*(z-.5));
+        float shadows=saturate(.6+3.1*(puff-airNoise(q*3.1+1.12+light*.37)));
+        float scatter=.01+.83*illum+.26*rim+.19*shadows;
+        float3 cloud=cold*(.37+.53*height)+warm*scatter*(.14+.93*height*height+.49*glare);
+        cloud+=warm*rim*(.48+.65*glare);
+        float opacity=1-exp2(-density*9.1);
+        c+=trans*opacity*cloud;
+        trans*=1-opacity;
+        if(trans<.014)break;
+    }
+    // Forward scattering brightens only the translucent edges of the cloud.
+    c+=sky*trans+warm*trans*(1-trans)*(.47+1.23*haze);
+    float curl=fine(p*32.+float2(drift*4.5,-T*.12));
+    c*=.81+.38*curl;
+    c=lerp(c,tint*.07,cold.r*bell((p.y+.39)*7));
+    c+=tint*(1-trans)*(.032+.078*glare)*fine(p*83.+drift);
+    return (c*(1-.38*marks.w)+.082*marks.z)*(1-.32*dot2(uv-.5));
 }

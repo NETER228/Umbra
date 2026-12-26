@@ -1,21 +1,54 @@
 float3 compose(float2 p,float2 uv){
     float2 q=p*float2(2.4,4)+float2(.048*T,2);
-    float h=.19+.42*fbm(q)+.55*fine(q*1.6+noise2(q+T*.04)*.84);
     float3 tint=choose(float3(.65,.7,.79),float3(1,.69,.47),float3(.43,.48,1));
     float glow=bell(length((p+float2(.37,.054))*float2(1.7,5)));
-    float3 sky=lerp(tint*.16,tint+.14,smoothstep(.22,.88,1.14-h+.43*glow-.32*p.y));
-    sky+=tint*.19*bell((h-.58)*12)*glow;
+    float3 sky=lerp(tint*.43,tint+.28,saturate(.32-p.y+.8*glow));
+    float3 sum=0;
+    float trans=1;
+    float j=.43+.14*interleave(uv);
+    float3 ray=normalize(float3(p.x,p.y+.22,.78));
+    [loop]for(int i=0;i<34;i++){
+        float dist=.27+(i+j)*.059;
+        float3 v=ray*dist;
+        float3 sampleAt=v*float3(2.6,4.9,2.88)+float3(T*.061,8.2,T*.017);
+        float n=cumulus(sampleAt);
+        float rho=n-.41-abs(.42-v.y)*.86;
+        if(rho<=0)continue;
+        float shade=sunlightThrough(sampleAt,float3(-.72,.31,.59),n);
+        float lit=saturate(.15+shade*.41+glow*.52+.18*dist-.39*v.y-rho);
+        float3 vapor=tint*lit+.25*glow;
+        float alpha=1-exp2(-rho*9);
+        sum+=vapor*alpha*trans;
+        trans*=1-alpha;
+        if(trans<.013)break;
+    }
+    sky=sum+sky*trans;
+    float veil=fine(q*3.9+noise2(q)*2.1);
+    sky+=tint*((veil-.44)*.37+.096*bell((veil-.66)*11));
+    sky=max(sky,tint*.091);
+    float shafts=fbm(float2((p.x+.41)/(1.1-p.y)*26+T*.035,.4));
+    sky+=tint*shafts*.11*glow;
+    sky=lerp(sky,tint*.55+.08,.45*smoothstep(.1,-.16,p.y));
     float y=p.y+.17;
     float pulse=hand.z*(.025+.975*hand.w)*(.72+.28*sin(T*7));
     float bolt=abs(p.x-hand.x+.1*(noise(float2(y*14,floor(T*7)))-.5)+.047*(fbm(float2(y*95,T*4))-.5));
     sky+=pulse*tint*(1.9*bell(bolt*540)+.7*bell(bolt*38)+.46*bell(bolt*5))*smoothstep(-.06,.08,.28+hand.y*.3-y);
     float ridge=-.17-.064*sin(2.5*p.x)+.008*noise(float2(p.x*7,1));
     float z=ridge-p.y;
-    float2 land=float2(p.x,1/max(.02,z+.08));
+    float perspective=1/max(.06,z+.095);
+    float2 land=float2(p.x*(.92+.018*perspective),z*2.7+.13*perspective);
+    float gust=sin(p.x*15+land.y*4+T*1.7)+noise(land*6.+.15*T);
+    float stems=noise(float2(land.x*431+gust,z*94+land.y*7));
+    z+=.001*(stems-.5);
+    float3 hills=tint*(.41+.34*glow);
+    float horizon=p.y+.17+.05*sin(3*p.x+1.6)-.073*fine(p*float2(7,1));
+    sky=lerp(sky,hills,.61*cut(horizon,.006));
     float grass=fine(land*float2(8,3)+float2(T*.067,0));
     float3 meadow=choose(float3(.37,.405,.21),float3(.64,.36,.15),float3(.14,.28,.32));
     meadow*=.38+grass*.65+.39*cos(p.x*4+z*13+T*.3)+.19*hash2(floor(uv*frame.xy));
-    meadow+=.11*tint*bell(z*28);
+    meadow*=.78+.22*stems+.076*gust+.16*noise(land*14);
+    meadow+=float3(.56,.51,.24)*smoothstep(.59,.9,stems)*(.086+.15*glow);
+    meadow=lerp(meadow,tint*.81,.38*bell(z*17));
     return lerp(sky,meadow,aa(-z))*(1-.59*dot2(uv-.5));
 }
 

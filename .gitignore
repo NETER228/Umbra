@@ -6,6 +6,7 @@
 *.log
 *.zip
 /Preview/*.mp4
+/Preview/Compare/
 *.user
 .vs/
 bin/

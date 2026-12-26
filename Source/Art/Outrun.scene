@@ -83,6 +83,13 @@ float3 art(float2 p,float2 uv){
         land+=neon*(gridX+.82*gridY)*(.55+.4*bell(depth*8))*smoothstep(.02,.12,depth);
         float asphalt=noise(float2(p.x*117.,z*8+drive*51.));
         float3 pavement=dark*.57+.11*pink*bell(road*9.)*(.44+asphalt);
+        float2 tarmac=float2(x*17,z*6+drive*43);
+        float wet=fbm(tarmac*float2(.28,.65));
+        float rut=bell((abs(x)-.97)*4);
+        float reflection=bell(x*(1.12+wet))*(1-saturate(depth*1.81));
+        pavement+=base*reflection*(.11+.77*smoothstep(.42,.78,wet));
+        pavement+=neon*exp2(-abs(abs(x)-1.56)*5)*(.21+.37*wet);
+        pavement+=pink*(.042*asphalt+.091*rut*wet)+.039*noise(tarmac*7);
         float gap=lane-rw;
         float shoulder=abs(gap+.062*depth);
         float stripes=step(.49,frac(.177*z+drive*1.1));
@@ -106,7 +113,10 @@ float3 art(float2 p,float2 uv){
         float2 leaf=float2(abs(x)-depth*(3.86+seed*.52),q.y+depth)/h;
         float maskTree=palm(leaf,seed,PX/h)*(1.-smoothstep(8.,11.1,z));
         float3 tree=lerp(dark*.074,sky*.6,smoothstep(2.,11.,z));
+        tree+=pink*.17*bell((leaf.x+.018)*158)*saturate(1.-abs(leaf.y));
         c=lerp(c,tree,maskTree);
+        float lamp=length(float2(abs(x)-depth*2.33,q.y+.83*depth));
+        c+=lerp(neon,pink,step(0,x))*(.36*bell(lamp/(depth*.18))+.94*bell(lamp/(.022*depth+PX)));
     }
     float boost=hand.z*saturate(hand.y*3+.4);
     float spoke=atan2(q.x,q.y);

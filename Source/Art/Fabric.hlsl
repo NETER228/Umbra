@@ -112,6 +112,12 @@ float4 shade(Fold o):SV_Target {
     color+=.27*float3(.78,.87,1.)*pow(saturate(1.-abs(n.y-.15)),11.)*fold;
     color+=float3(.073,.021,.063)*rim*rim;
     float edge=1-smoothstep(.001,.002+max(.001,fwidth(v)),v);
+    float3 env=studioReflection(reflect(-view,n),.66);
+    float sheen=pow(saturate(dot(n,normalize(view+fill))),39);
+    float core=saturate(v*2.5);
+    color*=.93-.16*core+.095*diffuse;
+    color+=env*bright*(.21+.21*rim)+sheen*pale*.22;
+    color+=pale*fold*.073*bell((abs(side)-.35)*9);
     color=lerp(color,pale,edge*.58);
     return float4(color,o.clip.z);
 }

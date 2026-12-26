@@ -82,3 +82,26 @@ float2 ripples(float2 p,float speed,float freq){
     }
     return q;
 }
+
+// Light refracted through two crossing wave trains. Use surface coordinates so
+// the moving highlights remain attached to the submerged geometry.
+float poolLight(float2 p,float t){
+    float2 q=p;
+    q+=.29*sin(float2(2.4,2.7)*q.yx+t*float2(.37,-.43));
+    q+=.17*cos(3.6*q.yx+float2(-.65,.21)*t);
+    q+=.093*sin(6.6*q.yx+.67*t);
+    float2 cell=abs(sin(q+float2(.32,-.17)*t));
+    float path=min(cell.x,cell.y);
+    return .57*bell(path*11)+.24*bell(path*4)+.47*bell(length(cell)*6);
+}
+// A broad key, thin strip lights and a warm bounce below the horizon.
+float3 studioReflection(float3 ray,float roughness){
+    float3 key=normalize(float3(-.5,.75,.41));
+    float3 fill=normalize(float3(.82,.15,.41));
+    float soft=1/(.045+roughness*.22);
+    float panel=bell((1.-dot(key,ray))*soft);
+    float strip=bell((dot(ray,float3(.51,.81,-.31))-.4)*soft*2.7)*saturate(ray.x+.31);
+    float bounce=bell((ray.y+.48)*6.)*saturate(.58-.49*ray.x);
+    return float3(.78,.89,1.)*(panel+strip*.77)+float3(1.,.79,.61)*bounce*.33+
+        float3(.37,.63,.94)*.37*bell((1.-dot(fill,ray))*soft*.72);
+}

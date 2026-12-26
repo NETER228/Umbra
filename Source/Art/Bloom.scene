@@ -7,6 +7,8 @@ float3 art(float2 p,float2 uv){
     float3 top=choose(float3(.599,.807,.918),float3(.027,.061,.16),float3(.91,.858,.99));
     float3 bottom=choose(float3(.87,.899,.996),float3(.002,.006,.029),float3(.988,.961,.99));
     float3 bg=lerp(top,bottom,uv.y)+.034*bell(length(p-.32)*1.62);
+    bg*=1.-.21*bell(length((p-float2(.059,-.32))*float2(2.12,3.64)));
+    bg+=.12*top*bell(length(p+float2(.54,-.27))*2.4);
     float3 c=bg;
     [branch]if(here.a<.993){
         float occlusion=0;
@@ -17,7 +19,11 @@ float3 art(float2 p,float2 uv){
             float z=backgroundTex.SampleLevel(borderSamp,sampleUv+d*r*float2(1./A,1),0).a;
             occlusion+=smoothstep(.007,.062,here.a-z)*(1.-smoothstep(.69,.79,here.a));
         }
-        c=here.rgb*(1.-occlusion*.031);
+        c=here.rgb*(1.-occlusion*.048);
+        float contact=backgroundTex.SampleLevel(borderSamp,sampleUv+float2(.004,-.007),0).a;
+        c*=1.-.17*smoothstep(.017,.13,here.a-contact);
+        float fibers=noise(float2(p.x*421,p.y*735));
+        c+=.014*(fibers-.5);
         c=lerp(c,bg,smoothstep(.90,1.,here.a));
     }
     return c*(1.-desk.w*.16);

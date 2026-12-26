@@ -80,7 +80,15 @@ float3 animal(float3 water,float2 pointIn,float2 center,float size,float tilt,fl
         float ring=bell((trim+lip)*32.)+.52*bell((trim-lip)*47.);
         float beads=pow(abs(cos(n.x*48.+n.y*6.)),6.);
         tissue+=light*open*(.25+.94*beads+caustic*.48)*bell((trim+.073)*12.);
-        c=lerp(c,c*.48+tissue,edge);
+        float3 normal=float3(n,z);
+        float3 sun=normalize(float3(-.41,.84,.29));
+        float highlight=pow(saturate(dot(normal,normalize(sun+float3(0,0,1)))),48.);
+        float organ=bell((length(float2(n.x,n.y-.31))-.234-.043*cos(4*angle+seed))*16);
+        float filaments=sin(59*angle+4.*n.y+noise(n*21)*1.6);
+        tissue*=.64+.44*saturate(dot(normal,sun));
+        tissue+=silk*(.48*highlight+.33*organ*z+.22*bell((filaments-.88)*9)*z);
+        tissue+=blue*.34*bell((trim-.081)*12)*sin(2.1*t+seed)*open;
+        c=lerp(c,c*(.36+.31*z)+tissue,edge);
         c+=open*ring*silk*(.43+.58*beads);
         c+=blue*.18*bell((radial-1.)*8.6)*saturate(1.+trim*3.);
     }
@@ -98,6 +106,10 @@ float3 art(float2 p,float2 uv){
     float haze=bell(length((p-float2(-.34,.739))*float2(.94,1.23)));
     float3 c=float3(.003,.008,.036)+sea*haze*(.49+.76*water);
     c+=sea*pow(saturate(water),6.)*.92;
+    float shaft=noise(float2(lightRay*47+.7*sin(T*.1+p.y*.8),T*.09));
+    c+=shineColor*haze*pow(shaft,3)*.21*smoothstep(-.4,.51,p.y);
+    c+=shineColor*.11*starGrid(p+float2(.006*T,-.034*T),6,.57,.204,17);
+    c*=.64+.41*smoothstep(-.42,.3,p.y);
     float2 q=p+m*.023-.009*ic.xy;
     c=animal(c,q,float2(-.673,.251),.069,.21,.03,.19);
     c=animal(c,q,float2(.67,-.115),.09,-.36,.81,.21);

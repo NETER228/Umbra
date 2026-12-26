@@ -28,6 +28,13 @@ float3 ribbon(float2 p,float off,float t,float layer, inout float3 backdrop) {
     float3 color=spectrum(phi*.6+s*1.61+off*.66);
     float3 pearl=lerp(color,1,.42+.45*glint);
     float3 sheet=color*shade*(.8+.16*streak)+pearl*(.82*glint+.032*streak)*shine;
+    float3 normal=normalize(float3(.37*cos(phi)*cos(s),norm));
+    float3 env=studioReflection(reflect(float3(0,0,-1),normal),.52);
+    float fiber=noise(float2(x*19.,s*264)+off);
+    float sheen=pow(saturate(1-abs(gradient-.53)),9);
+    sheet+=env*(.19+.26*shine)*pearl+pearl*sheen*(.16+.14*fiber);
+    sheet*=.94+.16*fiber;
+    sheet+=color*.18*bell((y+.34)*2.1);
     float3 fringe=spectrum(psi*.28-aspect*2+t*.13);
     float aaWidth=PX/height;
     float surface=cut(edge,aaWidth);

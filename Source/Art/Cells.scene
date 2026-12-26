@@ -44,7 +44,15 @@ float3 art(float2 p,float2 uv) {
     float3 face=lerp(carbon,steel,shade*.83);
     float edgeLight=dot(normalize(u+.0001),float2(-.37,.93));
     float3 rim=lerp(float3(.018,.021,.029),float3(.36,.39,.45),saturate(edgeLight));
-    float3 coat=lerp(rim,.15*rim+light*.061,pressure);
+    float bevel=smoothstep(cap-.09,cap-.015,shape);
+    float3 normal=normalize(float3(local.x*bevel,local.y*bevel,.42));
+    float3 reflection=studioReflection(reflect(float3(0,0,-1),normal),.57);
+    float groove=bell((shape-.331)*73);
+    face+=.12*reflection;
+    face*=.86+.25*noise(float2(u.x*4,u.y*62)+tint)-.26*groove;
+    face+=.086*float3(.61,.81,1)*bell((p.x-.42*p.y+.31)*3.)*(1-pressure);
+    float3 coat=lerp(rim,.15*rim+light*.061,pressure)+.39*reflection;
+    coat+=light*pressure*.61*bell((cap-.013-shape)*77);
     face=lerp(face,coat,smoothstep(cap-.057,cap-.016,shape));
     face+=light*(.068*energy+.24*energy*energy);
     face+=light*bell((shape-cap+.014)*42.)*.52*energy;
@@ -53,6 +61,7 @@ float3 art(float2 p,float2 uv) {
     face+=.014*(rnd4(floor(p*1134.)).g-.5);
     col=lerp(col,carbon*.38+light*energy*.36,side);
     col=lerp(col,face,cut(shape-cap,px));
+    col+=light*.34*energy*bell((shape-cap-.013)*74);
     col+=.062*light*hover+.096*light*spread;
     col*=.79+.21*bell(length(p-.3*hand.xy*hand.z)*1.6);
     return col*(1.-dot2(uv-.5)*.49)*(1.-field(uv).w*.41);

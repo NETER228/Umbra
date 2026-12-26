@@ -5,11 +5,21 @@ float3 compose(float2 p,float2 uv){
     float r=length(p-float2(-.124,.126));
     float3 c=ink+sun*(.31+.21*fbm(p*4+T*.032)+.27*bell(r*2.6));
     c=lerp(c,sun*1.21+.047,aa(r-.261));
-    c*=.93+.07*noise(float2(p.y*172,T*.023));
+    float2 air=p*float2(3.8,14)+float2(.035*T,0);
+    float cloud=fine(air+noise2(air*.61)*1.6);
+    c*=.91+.09*noise(float2(p.y*172,T*.023));
+    c=lerp(c,ink+sun*.39,.41*smoothstep(.48,.74,cloud));
+    c+=sun*.27*bell((r-.274)*17);
     [unroll]for(int k=0;k<4;k++){
         float x=p.x+.27*k;
         float height=.282*bell((x-.51)*2.61)-.139-.095*k+.073*fbm(float2(x*13,2*k))+.026*sin(x*14);
-        c=lerp(c,ink+(.32-.065*k)*(.24+sun*.49),aa(p.y-height));
+        float crag=fine(float2(x*28+p.y*11,p.y*5)+k*4);
+        height+=.035*(crag-.48);
+        float3 rock=ink+(.35-.081*k)*(.19+sun*.41)*(.55+.97*crag);
+        float mist=fbm(float2(x*5+.05*T,p.y*49)+k*27);
+        rock+=sun*.14*mist*bell((height-p.y-.071)*11);
+        c=lerp(c,rock,aa(p.y-height));
+        c+=sun*.075*mist*bell((height-p.y)*26);
     }
     float2 q=p+float2(.18,.044);
     float x=abs(q.x+.12*q.y);
@@ -24,14 +34,24 @@ float3 compose(float2 p,float2 uv){
     float sash=segDist(q,float2(-.008,.037),float2(-.095,.055+wind*.04))-.005;
     sash=min(sash,segDist(q,float2(-.095,.055+wind*.04),float2(-.169,.042+wind*.061+.014*sin(T*3)))-.003);
     float d=min(min(cloth,hat),min(face,min(arm,min(sword,min(sash,guard)))));
-    c=lerp(c,ink*.58+sun*.08*bell(d*155),aa(d));
+    float fold=sin(280.*q.x/(1-3*q.y)+.93*sin(26*q.y+wind))*saturate(.03-q.y);
+    float3 robe=ink*.66+sun*.09*(.08+fold);
+    float edgeLight=bell(d*412)*saturate(.47-6.*q.x+.7*q.y);
+    robe+=sun*.66*edgeLight+sun*.077*bell((q.y+.082+.13*q.x)*187);
+    c=lerp(c,robe,aa(d));
+    c+=sun*.35*bell(sword*482)*step(.083,q.x);
+    c+=sun*.15*bell((p.y+.216)*18)*fbm(p*float2(4,42)+.06*T);
     [unroll]for(int j=0;j<5;j++){
         float y=p.y+.348+j*.042;
         float u=(p.x-(wind+.27*sin(T*1.7+p.x*9+j))*y*y*3)*97+j*83;
         float h=.044+.15*hash(floor(u));
-        float blade=abs(frac(u)-.5)-.38*saturate(1-y/h);
+        float seed=hash(floor(u)+39.);
+        float blade=abs(frac(u)-.5)-(.18+.21*seed)*saturate(1-y/h);
         float a=max(blade*.011,y-h);
-        c=lerp(c,ink*.46+sun*.44*bell((y-h)*22),aa(min(a,y)));
+        float awn=abs(frac(u)-.5)-(.085+.12*noise(float2(u,y*513)))*bell((y-h)*49.);
+        float plumes=cut(max(awn*.01,abs(y-h)-.024),PX)*step(.72,seed);
+        c=lerp(c,ink*.46+sun*.55*bell((y-h)*22)*(.46+seed),aa(min(a,y)));
+        c=lerp(c,sun*(.35+.63*seed),plumes*.81);
     }
     return c+sun*starGrid(p-float2(.031*T+wind*.045,-.022*T),23,.16,.035,3)*.84;
 }

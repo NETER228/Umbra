@@ -21,7 +21,13 @@ float3 art(float2 p,float2 uv) {
         float4 w=wakes[k];
         h+=.192*bell(length(p-w.xy)*19)*w.w*exp2(-w.z*1.7);
     }
-    float x=h*9.15-t*.22;
+    // Shaded relief under the printed isolines.
+    float stone=fine(q*float2(14.,21.)+.037*t);
+    float height=h+.081*(stone-.5);
+    float3 slope=normalize(float3(-ddx(height),ddy(height),PX*6.8));
+    float3 sun=normalize(float3(-.57,.73,.49));
+    float incidence=saturate(dot(slope,sun));
+    float x=height*9.15-t*.22;
     float normal=max(length(float2(ddx(x),ddy(x))),.0002);
     float width=clamp(normal*.55,.018,.48);
     float contour=bell((frac(x)-.5)/width);
@@ -32,7 +38,12 @@ float3 art(float2 p,float2 uv) {
     float3 high=choose(float3(.55,1,.72),float3(1,.89,.53),float3(.91,.78,1));
     float3 tone=lerp(low,high,.5+.48*sin(h*1.53+t*.19+p.x*2.));
     float light=saturate(.51+.25*h+.31*ddx(x)/(normal+.0001));
-    float3 col=bg+low*light*.14;
+    float snow=smoothstep(.58,1.12,height+.27*(stone-.5));
+    float3 relief=lerp(low*.72,high*.81,snow);
+    float3 col=bg+relief*(.076+.62*incidence)*saturate(.59+.34*height);
+    col+=high*.11*pow(incidence,12.)*stone;
+    col*=.81+.29*stone;
+    col+=low*.24*bell((height+.34)*29.);
     col+=tone*(.34+.42*pulse+.19*light)*(.49*contour+.54*mainLine);
     col+=high*(.39*mainLine+.083*contour)*pulse;
     col+=high*bell((f.z-.543)*42.)*.52;

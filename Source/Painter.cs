@@ -10,7 +10,7 @@ namespace Umbra
     {
         public readonly GraphicsDevice Gpu;
         readonly Texture random,empty;
-        Texture rays,labelA,labelB;
+        Texture rays,labelA,labelB,weather;
         Cue cueA,cueB;
         bool monoA,monoB;
         Texture Letters(Cue cue,bool mono){
@@ -51,6 +51,18 @@ namespace Umbra
             buffers.Clear();if(keep!="Bloom")Gpu.TrimMesh();
         }
         Texture Background(string name,float[] data) {
+            if(name=="Nimbus"||name=="Storm"||name=="Beacons"){
+                // Adjacent noise slices are packed into RG, so sampling the
+                // volume needs one filtered texture lookup per octave.
+                if(weather==null){
+                    var volume=new byte[256*256*4];
+                    new Random(4217).NextBytes(volume);
+                    for(int y=0;y<256;y++)for(int x=0;x<256;x++)
+                        volume[4*(x+y*256)+1]=volume[4*(((x+37)&255)+((y+17)&255)*256)];
+                    weather=Gpu.Data(256,256,volume);
+                }
+                return weather;
+            }
             if(name=="Bloom")return Gpu.Fabric((int)(data[0]*1.18),(int)(data[1]*1.18),data,9);
             if(name=="Horizon" && rays==null)rays=Gpu.Data(Optics.Width,Optics.Height,Optics.Table(),true);
             if(!resources.Contains(name+".bake") && name!="Ink"&&name!="Vesper"&&name!="Loft")return null;
@@ -165,7 +177,7 @@ namespace Umbra
             }
         }
         public void Dispose(){
-            Trim();labelA?.Dispose();labelB?.Dispose();rays?.Dispose();empty?.Dispose();random?.Dispose();Gpu.Dispose();
+            Trim();weather?.Dispose();labelA?.Dispose();labelB?.Dispose();rays?.Dispose();empty?.Dispose();random?.Dispose();Gpu.Dispose();
         }
     }
 }

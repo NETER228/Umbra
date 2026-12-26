@@ -68,6 +68,10 @@ float3 art(float2 p,float2 uv){
         float2 h=frac(q)-.5-(n.yz-.5)*.51;
         drops+=bell(length(h*float2(19.,7.)))*step(.68,n.x);
     }
+    float3 bokeh=roomAt(x,4.7);
+    c+=pane*bokeh*bokeh*.54;
+    float streak=noise(x*float2(.086,.004)+float2(3.,-.16*T));
+    c=lerp(c,bokeh,.33*pane*smoothstep(.66,.93,streak));
     c+=pane*drops*.33*float3(.58,.68,1.);
     float roomLight=.54+.46*sin(T*.721+.52*sin(T*.87));
     c+=pane*.126*roomLight*bell((x.y-510.)*.006)*float3(1.,.448,.236);
@@ -81,6 +85,18 @@ float3 art(float2 p,float2 uv){
     c+=float3(.35,.113,.457)*luminance*bell(length(screen*float2(.0036,.0051)))*.32;
     c+=float3(.137,.047,.09)*bell(length((monitor-float2(1300.,842.))*float2(.003,.011)))*luminance;
     c+=.052*roomLight*float3(1.,.588,.31)*bell(length((light-float2(1606.,491.))*float2(.0026,.0023)));
+    float2 bulb=light-float2(1596,421);
+    float cone=saturate(bulb.y/410.);
+    float warmth=bell((bulb.x+.4*bulb.y)/(72+cone*184))*smoothstep(-14,38,bulb.y)*bell(bulb.y/388.);
+    c*=.71+.28*bell((x.x-1310.)/862.);
+    c+=float3(1,.59,.22)*warmth*.29;
+    float deskMask=smoothstep(811,851,x.y);
+    float grain=fine(x*float2(.008,.193));
+    c*=1+deskMask*.36*(grain-.5);
+    c+=deskMask*float3(1,.49,.21)*bell((light.x-1534)/290.)*grain*.23;
+    float lens=bell((screen.y+.32*screen.x+51)*.038);
+    c+=float3(.59,.62,1)*mask*lens*.086;
+    c+=pane*float3(1.,.57,.31)*.17*bell(length((light-float2(1462,363))*float2(.005,.011)));
     c=gaze(c,cat,1.);c=gaze(c,cat,-1.);
     // The tip of the tail curls above the sill.
     if(cat.x>694.&&cat.x<885.&&cat.y>514.){

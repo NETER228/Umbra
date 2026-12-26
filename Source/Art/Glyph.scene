@@ -51,7 +51,8 @@ float3 art(float2 p,float2 uv){
     float3 phosphor=choose(float3(.14,1.,.452),float3(1.,.599,.143),float3(.136,.622,1.));
     float2 pointer=p-hand.xy;
     float v=hand.z*bell(length(pointer)*7.);
-    float2 q=p+.028*icon.xy;
+    // Bow the raster towards the corners of a convex CRT screen.
+    float2 q=p*(1.+.084*dot2(uv-.5))+.028*icon.xy;
     float hold=hand.z*cut(abs(pointer.x)-.105,.014)*cut(abs(pointer.y)-.121,.02);
     float clock=lerp(T,floor(T*.42)/.42,step(.5,hold));
     float2 par=hand.z*hand.xy;
@@ -61,7 +62,13 @@ float3 art(float2 p,float2 uv){
     c+=stream(q+par*.044,32.,85.3,.142,clock,lerp(phosphor,1,hold*.66))*1.13;
     c+=stream(q+par*.062,18.,71.,1.13,T*.89,phosphor)*.117;
     float2 n=(uv-.5)*float2(.85,1.);
-    c*=1.-.71*dot2(n);
+    float3 glass=studioReflection(normalize(float3(n.x*2.6,-n.y*2.,1.)),.66);
+    float2 scan=float2(sin(uv.x*frame.x*2.094),cos(uv.y*frame.y*2.01));
+    c*=.98+.064*scan.y+.042*scan.x;
+    c+=float3(.6,.81,1)*glass*.092;
+    c+=phosphor*bell((q.y-.41+.18*q.x*q.x)*16)*.048;
+    c+=phosphor*.15*stream(q+par*.044+float2(.003,.003),32.,85.3,.87,clock,phosphor);
+    c*=1.-.92*dot2(n);
     c+=.063*phosphor*bell((frac(uv.y*.6-T*.242)-.49)*13.);
     c+=phosphor*(.084*icon.z+.2*bell((icon.z-.44)*32.));
     c*=1.-.82*icon.w;

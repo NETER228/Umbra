@@ -8,6 +8,17 @@ float3 art(float2 p,float2 uv) {
     float mist=noise(q*float2(5,27)-float2(T*.15,0))*.66+noise(q*float2(11,49)-float2(.21*T,0))*.34;
     float drift=.26*bell((q.y+.087)*13.)+.39*bell((q.y+.235)*12.);
     col=lerp(col,float3(.96,.964,.924),mist*drift);
+    float paper=fine(q*float2(226,387));
+    float fibers=noise(q*float2(61,702)+paper);
+    float2 disc=q-float2(-.142*A,.198);
+    float rays=bell(length(disc)*3.1);
+    float fogBelt=fbm(q*float2(4,32)+float2(.029*T,0));
+    float layer=smoothstep(.32,.68,fogBelt)*bell((q.y+.134)*11.);
+    col*=.91+.095*paper+.048*fibers;
+    col=lerp(col,float3(.935,.902,.84),.41*layer);
+    col=lerp(col,col*float3(.69,.85,.94),.44*smoothstep(.21,-.37,q.y));
+    col+=float3(.22,.067,.017)*rays*(.42+.69*fogBelt);
+    col+=.081*float3(.98,.77,.42)*bell((q.y+.25)*14.)*fogBelt;
     float2 centre=float2(.78-frac(.287+T*.029)*1.71,.132+.036*sin(T*.37));
     [unroll]for(int j=0;j<9;j++){
         float f=(float)j;
@@ -32,8 +43,11 @@ float3 art(float2 p,float2 uv) {
         float2 v=rot(frac(cells)-.5-(rnd.xy-.5)*.81,rnd.w*7.+T*(1.+rnd.z));
         v*=float2(1.71+.55*cos(T*2.+7*rnd.y),1.);
         float sz=.016+.026*rnd.z+.008*z;
-        float dd=length(v)-sz;
+        float dd=length(v)-sz*(.92+.15*cos(3*atan2(v.y,v.x)));
+        col*=1-.14*bell(length(v-float2(.016,-.023))*21)*step(.39,rnd.w);
         float3 tint=lerp(float3(.65,.097,.142),float3(1,.58,.58),rnd.y);
+        tint*=.81+.27*saturate(.5+v.y/sz);
+        tint+=.21*bell((dd+.003)*182)*saturate(v.x/sz+.5);
         col=lerp(col,tint,cut(dd,.006+.003*z)*step(.39,rnd.w)*(.61+z*.41));
     }
     [unroll]for(int petal=0;petal<8;petal++){

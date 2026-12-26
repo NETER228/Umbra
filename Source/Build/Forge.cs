@@ -90,6 +90,8 @@ internal static unsafe class Forge
             foreach(string path in Directory.GetFiles(@"Art","*.scene").OrderBy(p=>p)){
                 string name=Path.GetFileNameWithoutExtension(path);
                 string body=File.ReadAllText(path);
+                if(name=="Nimbus"||name=="Storm"||name=="Beacons")
+                    body=File.ReadAllText(@"Art\Atmosphere.hlsli")+"\n"+body;
                 if(name=="Composite")body=File.ReadAllText(@"Art\Effects.hlsli")+"\n#line 1 \"Signal.hlsli\"\n"+
                     File.ReadAllText(@"Art\Signal.hlsli")+"\n#line 1 \"Composite.scene\"\n"+body;
                 string source=common+"\n#line 1 \""+name+".scene\"\n"+body+"\n#line 1 \"Finish.hlsli\"\n"+suffix;

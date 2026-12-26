@@ -12,6 +12,9 @@ float4 bake(float4 sv:SV_Position):SV_Target {
     float3 sky=float3(.009,.013,.028)+float3(.024,.031,.061)*w*w;
     sky+=lerp(float3(.14,.22,.40),float3(.50,.26,.18),smoothstep(.2,.8,dust))*
         (light*(.34+1.6*scatter)+.16)*scatter*(1-.83*crossLane);
+    float nebula=fine(x*float2(6.7,23.)+float2(dust,cloud)*3.);
+    sky+=float3(.36,.29,.48)*scatter*light*pow(saturate(nebula*1.52),4);
+    sky*=1-.56*crossLane*smoothstep(.38,.72,nebula);
     float s=starGrid(q,193,.39,.088,16.9)*.45+starGrid(q,73,.27,.046,1)*.84;
     s+=starGrid(q,29,.28,.033,2)*1.21;
     float t=starGrid(q,12,.23,.022,5);
@@ -49,7 +52,9 @@ float4 disc(float u,float phi,float2 dir,float ce,float se,float aaWidth,float t
     float blend=smoothstep(0.,.5,abs(phase0));
     float4 track=lerp(shearPatch(theta,logR,rate,phase0*14.+5.),shearPatch(theta,logR,rate,phase1*14.+5.),blend);
     float vortex=track.x,flow=track.y;
-    float rad=logR+.034*(vortex-.55)+.016*track.z+.014*(flow-.5);
+    float rad=logR+.059*(vortex-.55)+.024*track.z+.02*(flow-.5);
+    float plasma=fbm(float2(rad*34.+flow*1.4,track.w*9.+vortex*3.1));
+    rad+=.038*(plasma-.5);
     float2 st=float2(rad*75,track.w*3.1+vortex*1.84+flow*.42+T*.039);
     float4 a=rnd4(st*float2(.23,1));
     float4 b=rnd4(st*float2(1.,1.4)+vortex*.81);
@@ -59,6 +64,8 @@ float4 disc(float u,float phi,float2 dir,float ce,float se,float aaWidth,float t
     float fineRings=.5+.5*cos(rad*710+vortex*2+a.z*3);
     float strand=bell((frac(rad*30+.032*b.r+sin(theta-rate*5.)*.017)-.5)*7.);
     float filament=(.21+1.02*rings+.17*b.x+.14*strand+.065*fineRings)*(.69+.58*flow);
+    filament*=.49+1.06*plasma;
+    filament+=.47*bell((plasma-.69)*12)*strand;
     filament=lerp(filament,.82,.53*smoothstep(.15,.43,aaWidth));
     float hot=exp2(-max(0.,rad)*3.1);
     float envelope=smoothstep(5.03,6.26,r)*(1-smoothstep(13,44,r));
@@ -67,7 +74,10 @@ float4 disc(float u,float phi,float2 dir,float ce,float se,float aaWidth,float t
                *filament*doppler;
     depth*=1-.94*smoothstep(8.,32.,r);
     float opacity=saturate(envelope*(1.38-.81*smoothstep(8.,26.,r))*(.85+.32*filament));
+    float innerHeat=bell((rad-.16)*9.)*saturate(1.-aaWidth);
     float3 col=thermal(depth)*opacity;
+    col+=thermal(depth*.66)*opacity*innerHeat*(.38+.76*plasma);
+    col*=lerp(float3(1,.77,.61),float3(.92,1.04,1.28),saturate(.53+.51*coord.x));
     result=float4(col,opacity);
     }
     return result;

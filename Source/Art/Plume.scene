@@ -11,7 +11,16 @@ float3 compose(float2 p,float2 uv){
         float spec=bell((f-.78)*5.4)*(.55+.4*sin(q.x*6+T*.36+i));
         float3 c=tint*(.13+.39*q.x+.15*y+.16*f)+(.54*tint+.25)*spec;
         c+=.68*bell((1-f)*112)+.055*bell(sin(f*89)*3);
-        col=lerp(col,c*(.66+.36*q.x),cut(f-1,6*PX));
+        float3 n=normalize(float3(x*.92,y*6.6,sqrt(saturate(1-f*f))+.13));
+        float3 ray=reflect(float3(0,0,-1),n);
+        float3 pearl=.61+.37*cos(float3(0.,2.09,4.19)+f*9.7-.64*q.x+.46*T);
+        float stripe=bell((f-.91)*77.);
+        c*=.69+.38*max(0.,n.y)+.11*noise(float2(x*14,y*237));
+        c+=studioReflection(ray,.57)*(.43+.31*pearl);
+        c+=pearl*(stripe*.31+.21*pow(saturate(f),4.))*saturate(1.02-f*.3);
+        float alpha=cut(f-1,6*PX);
+        col*=1.-.42*bell((f-1.)*12.);
+        col=lerp(col,c*(.66+.36*q.x)+col*.15,alpha);
     }
     return col;
 }

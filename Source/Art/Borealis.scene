@@ -43,6 +43,10 @@ float4 bake(float4 sv:SV_Position):SV_Target{
             float3 ice=lerp(float3(.024,.068,.14),float3(.37,.54,.69),light);
             col=(lerp(float3(.027,.051,.101)*(.68+fault),ice,saturate(snow))+.012*light)*exp2(-.73*(f-1));
             col+=float3(.08,.14,.22)*smoothstep(.08,.19,depth)/f;
+            float snowBreak=fine(uvRock*2.19+float2(0,depth*39));
+            float cap=smoothstep(.49,.72,snowBreak+.3*light-.48*depth);
+            col+=float3(.41,.66,.82)*cap*(.27+.62*light)*exp2(-depth*9.)/f;
+            col+=float3(.136,.281,.34)*bell(depth*159)*light;
             alpha=1;
         }
     }
@@ -102,10 +106,17 @@ float3 art(float2 p,float2 uv){
     sky+=curtain(lights,.09,T,0)*.91+curtain(lights,-.43,T+4.4,1)*.52;
     sky+=float3(.054,.18,.17)*bell((z.y+.031)*6.7);
     float4 mt=backgroundTex.SampleLevel(borderSamp,(q-m*.009)/float2(2.2*extras[4].x,-1.2375)+.5,0);
+    float stardust=fine(rot(z,.61)*float2(3.2,12)+3.);
+    sky+=float3(.21,.16,.34)*smoothstep(.41,.74,stardust)*bell((z.y-.19+.49*z.x)*6.);
     float3 col=lerp(sky,mt.rgb,mt.a);
+    float fog=fbm(z*float2(5,57)+T*.021);
+    col=lerp(col,float3(.22,.39,.45),.33*bell((z.y+.141)*24)*fog);
     if(p.y<water){
         col=col*float3(.57,.72,.84)+float3(.021,.048,.077)*(1.+waves*6.);
         col+=float3(.4,.72,.83)*waves*.79;
+        float rip=noise(p*float2(19,337)+float2(T*.14,T*.58));
+        col+=.14*float3(.46,.96,1)*smoothstep(.76,.97,rip)*bell((p.y+.28)*7);
+        col+=float3(.68,.27,.12)*rip*bell((p.x-.35)*15)*exp2((p.y-water)*9);
     }
     float bank=-.74+.395*smoothstep(.33,1.,abs(p.x+.052))+.017*noise(float2(9*p.x,1));
     float2 pine=float2(p.x+.026*m.x,p.y-bank);

@@ -13,7 +13,11 @@ float3 balloon(float2 q,float size,float id,float3 sky) {
     float f=clamp(s.x/(max(.211,1.0+.496*min(s.y+.34,0.))),-1.,1.);
     float fold=cos(asin(f)*9.1);
     float3 stripe=lerp(id>1.?ink:poppy,sand,smoothstep(-.1,.1,fold));
-    stripe*=.81+.16*s.x+.04*fold;
+    float curved=sqrt(saturate(1.-x*x));
+    float spec=pow(saturate(dot(normalize(float2(s.x,curved)),float2(.75,.661))),13.);
+    stripe*=.36+.44*curved+.25*s.x+.12*fold;
+    stripe+=float3(1,.68,.32)*(.35*spec+.32*bell((r-.97)*22)*saturate(s.x+.45));
+    stripe+=float3(1,.36,.078)*bell((s.y+1.11)*4.)*(.46+.24*sin(T*2.4+id));
     if(s.y<-1.22 || s.y>.89)stripe=ink;
     sky=lerp(sky,stripe,cut(d,px));
     if((abs(x-.137)<.019&&s.y<-1.4 && s.y>-1.88)||(x<.19&&abs(s.y+1.93)<.158))sky=ink;
@@ -31,6 +35,9 @@ float3 art(float2 p,float2 uv) {
     sky+=starGrid(q,22,.481,.028,5.)*float3(.8,.71,.46)*smoothstep(.19,.46,q.y);
     float haze=noise(q*float2(3.2,45)+float2(T*.067,4))+.39*noise(q*float2(9,113)+float2(T*.11,0));
     sky+=float3(.084,.073,.064)*smoothstep(.82,.85,haze)*bell((q.y-.13)*5.1);
+    float cirrus=fine(q*float2(5,37)+float2(T*.041,0)+.7*noise(q*5));
+    sky=lerp(sky,float3(.91,.42,.29),.39*smoothstep(.45,.67,cirrus));
+    sky+=float3(.26,.12,.038)*bell(r*4.4);
     float3 col=sky;
     float back=.037+.043*sin(q.x*4.7+1.11)+.046*noise(float2(q.x*7.6,2.4))+.017*noise(float2(q.x*23,4))+.006*noise(float2(q.x*89,2));
     if(q.y<back)col=lerp(float3(.81,.321,.29),float3(1,.696,.385),saturate(.64-q.y*4.1));
@@ -48,14 +55,21 @@ float3 art(float2 p,float2 uv) {
         float crest=sin(4.7*x+s+dh*3.7)+.38*cos(8.7*x+1.43*s-dh*6.4);
         float3 shade=gradient3(z,float3(.91,.357,.191),float3(.552,.135,.237),float3(.135,.065,.187));
         float3 lit=gradient3(z,float3(1,.67,.261),float3(.99,.33,.138),float3(.50,.083,.231));
-        float f=smoothstep(-.084,-.064,crest+.38*sin(2.4*x+z*2.4)+dh*3.8);
+        float f=smoothstep(-.26,.19,crest+.38*sin(2.4*x+z*2.4)+dh*3.8);
         float3 dune=lerp(shade,lit,.26+.61*f+.14*sin(x*7+s));
-        dune*=1.-.33*saturate(dh*5.);
+        float ripplePhase=dh*282.+x*21.+5.7*sin(x*11+s)+.8*sin(41.*x+dh*37.);
+        float slope=cos(4.7*x+s)+.49*cos(9.1*x+s*1.89);
+        float grains=noise(float2(x*431,dh*670)+s);
+        dune*=.93+.16*slope-.39*saturate(dh*5.);
+        dune+=lit*(.049*sin(ripplePhase)+.019*sin(ripplePhase*2.)+.118*(grains-.5))*z;
+        dune+=lit*.44*bell((dh-.008)*46.)*saturate(.51+.57*slope);
+        dune=lerp(dune,sky*.93,.22*(1-z));
         dune+=.093*bell(dh*68.);
         dune+=.016*bell((frac((dh+.024*sin(x*16+s))*86)-.5)*3.)*z;
         col=lerp(col,dune,cut(-dh,PX));
         col+=float3(1,.57,.17)*bell((dh+.006)*71.)*.105;
     }
+    col+=float3(1,.51,.22)*.16*bell((q.x-.184*A)*3.)*bell(q.y*4.);
     float dust=starGrid(p-.029*dunesIcons.xy-float2(T*.073,.017*sin(p.x*11.+T)),53,.12,.064,1.128);
     col+=.37*dust*float3(1.,.63,.19)*bell((q.y+.22)*5.);
     [unroll]for(int k=0;k<8;k++){

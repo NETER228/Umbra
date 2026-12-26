@@ -5,18 +5,34 @@ float3 compose(float2 p,float2 uv){
     q-=.086*influence*rot(p-hand.xy,1.)*4;
     float r=length(q),a=atan2(q.y,q.x);
     float3 c=blue*(.026+.11*fbm(q*4+T*.017))*bell(r*2);
-    c+=starGrid(p,51,.12,.038,8)*blue;
+    float2 lens=q*(1-.021/max(.026,r*r));
+    float lanes=fine(lens*float2(4,17)+2*fbm(q*5));
+    float2 clouds=rot(lens,.45)*float2(6,19)+lanes;
+    float dust=fine(clouds+float2(0,.026*T));
+    c+=lerp(blue,blue.bgr,.4)*(.16*lanes+.53*dust*dust)*bell((q.y+.12+q.x*.26)*5.);
+    c*=1-.66*smoothstep(.53,.79,lanes);
+    c+=starGrid(lens,74,.32,.052,8)*lerp(blue,1,.48);
+    c+=starGrid(lens,17,.24,.026,63)*.74;
     float d=r-.164;
     float w=length(float2(q.x,max(0.,q.y)))-.181;
     float band=lerp(abs(w),abs(q.y),smoothstep(.15,.26,abs(q.x)));
-    float n=fine(float2(band*160,a*3-T*.51+q.x*6));
+    float whirl=T*.24+a-4.*band;
+    float turbulence=fbm(float2(band*47,cos(whirl)*3+q.x*5));
+    float n=fine(float2(band*160+turbulence,a*3-T*.51+q.x*6));
+    float structure=bell((band-.027*turbulence)*137.);
+    float scatter=pow(saturate(n*1.34),2.6);
+    float Doppler=saturate(.66-1.12*q.x);
+    c+=blue*bell(band*15)*scatter*Doppler*smoothstep(.0,.08,q.y);
     float3 col=lerp(float3(1,.23,.09),blue,smoothstep(-.1,.035,q.y));
     c*=smoothstep(-.012,0,d);
     c+=col*(.95*bell(d*184)+.4*bell(d*36)+.18*bell(d*12))*(.36+.7*smoothstep(-.166,.1,q.y));
-    c+=col*(.68+1.6*n)*bell(band*65)*bell(r*2.95)*step(0,q.y);
+    c+=col*(.39+1.7*scatter+.49*structure)*bell(band*65)*bell(r*2.95)*smoothstep(-.003,.009,q.y)*(.63+Doppler);
+    c+=float3(.97,.22,.076)*bell((r-.182)*98)*scatter*step(q.y,0);
+    c+=blue*.57*structure*step(0,q.y)*bell(r*3.41);
     c+=col*(n+.2)*bell(band*16)*bell(r*2.4)*smoothstep(-.02,.04,q.y);
     c+=blue*(1.4*bell(q.y*410)+.82*n*bell(q.y*68)+.17*bell(q.y*21))*bell(q.x*1.85);
-    return c+influence*blue*.07;
+    c+=blue*.46*bell((q.y+.007)*94)*bell(q.x*2.8)*turbulence;
+    return 1.-exp2(-(c+influence*blue*.07)*1.78);
 }
 
 float3 art(float2 p,float2 uv){

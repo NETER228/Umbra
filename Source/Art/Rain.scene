@@ -97,7 +97,7 @@ float rain(float2 p,float t,float f,float seed){
 float3 art(float2 p,float2 uv) {
     float2 m=hand.xy*hand.z;
     float4 ic=field(uv);
-    float2 v=floor(p*360.)+.5;
+    float2 v=p*360.;
     float2 q=v;
     float2 pointer=(p-hand.xy);
     float falloff=bell(length(pointer)*5.8)*hand.z;
@@ -113,6 +113,11 @@ float3 art(float2 p,float2 uv) {
     q.x+=m.x*6.;
     float4 city=backgroundTex.SampleLevel(borderSamp,(q/360.)/float2(2.2*extras[4].x,-1.2375)+.5,0);
     float3 col=city.rgb;
+    float2 lookup=(q/360.)/float2(2.2*extras[4].x,-1.2375)+.5;
+    float3 luminous=backgroundTex.SampleLevel(borderSamp,lookup,3.8).rgb;
+    col+=.32*luminous*luminous*(1.-saturate(col));
+    float rainHaze=fbm(p*float2(4,12)+float2(.02*T,.34*T));
+    col=lerp(col,float3(.61,.32,.71),.31*rainHaze*bell((p.y+.165)*7));
     col*=1.-city.a*.38*step(.73,noise(floor(q/float2(6,5))*.73+floor(T*1.5)));
     col+=float3(1,.092,.147)*bell(length(q-float2(-72,159))*.19)*pow(saturate(.5+.5*sin(T*3.)),5.);
     if(water>0) {
@@ -153,6 +158,20 @@ float3 art(float2 p,float2 uv) {
     col+=(1-.96*cover)*float3(.39,.54,.91)*(.28*rain(wind,T,102,24)+.19*rain(wind,T*.85,193,35));
     col+=beam*.55*hand.z*bell((pointer.y+3*sq(pointer.x))*249)*cut(abs(pointer.x)-.108,.008);
     col+=float3(.061,.21,.33)*falloff;
+    // Droplets on the foreground glass refract a small patch of neon.
+    float2 pane=p*float2(21,14);
+    float2 dropId=floor(pane);
+    float4 bead=rnd4(dropId+17);
+    float2 localDrop=frac(pane)-.5-(bead.xy-.5)*.64;
+    localDrop.y+=.032*sin(.7*T+bead.w*9);
+    float radius=.035+.083*bead.z;
+    float2 cap=localDrop/radius;
+    float droplet=length(cap);
+    if(bead.w>.57&&droplet<1.22){
+        float3 inside=backgroundTex.SampleLevel(borderSamp,lookup+cap*.032,2.4).rgb;
+        inside+=.67*bell(length(cap+float2(.33,.51))*5.2)+.36*bell((droplet-.82)*13)*saturate(cap.y);
+        col=lerp(col,inside,cut(droplet-1,PX*14/radius)*.9*(1-falloff));
+    }
     col=choose(col,col.bgr*float3(.89,1.4,1.12),float3(col.r*1.19,col.g*.91+col.r*.29,col.b*.44));
     return col*(1.-dot2(uv-.5)*.51)*(1.-ic.w*.51);
 }
