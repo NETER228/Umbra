@@ -118,6 +118,14 @@ float4 shade(Fold o):SV_Target {
     color*=.93-.16*core+.095*diffuse;
     color+=env*bright*(.21+.21*rim)+sheen*pale*.22;
     color+=pale*fold*.073*bell((abs(side)-.35)*9);
+    // A broad highlight runs along the fold, like grazing light on satin.
+    float3 thread=normalize(cross(n,float3(.071,.973,.219))+.00001);
+    float3 halfLight=normalize(view+key);
+    float satin=bell(dot(thread,halfLight)*6.7)*saturate(dot(n,halfLight));
+    float nap=noise(float2(o.data.x*136.,v*529.));
+    color*=.81+.17*diffuse+.083*nap;
+    color+=pale*satin*(.18+.31*rim)*(.71+.49*nap);
+    color+=body*(.17+.13*fold)*bell((n.y+.24)*4.);
     color=lerp(color,pale,edge*.58);
     return float4(color,o.clip.z);
 }

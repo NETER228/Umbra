@@ -28,7 +28,13 @@ float3 compose(float2 p,float2 uv){
     float ground=p.y+.4-.047*sin(p.x*4)-.041*fine(p*14)-.009*noise(p*float2(328,34));
     c=lerp(c,red*.45,.39*bell((ground-.046)*14)*back);
     c+=red*starGrid(p-float2(.024*T,.041*T),34,.22,.059,3)*bell(ground*7);
-    return lerp(c,float3(.039,.042,.068),aa(ground));
+    float3 basalt=float3(.022,.023,.042);
+    float strata=fine(p*float2(47.,83.)+3.*noise(p*15.));
+    float lamp=bell((p.x-.34*round(clamp(p.x/.34,-1.,1.)))*11.);
+    basalt+=red*exp2(-abs(ground)*23.)*(.07+.42*lamp)*smoothstep(.32,.68,strata);
+    c=lerp(c,basalt,aa(ground));
+    float embers=starGrid(p-float2(.04*sin(T*.7+p.y*11.),T*.064),12,.19,.045,5.3);
+    return c+red*(.18*lamp*bell(ground*26.)+embers*bell((ground-.12)*4.));
 }
 
 float3 art(float2 p,float2 uv){

@@ -42,6 +42,14 @@ float3 art(float2 p,float2 uv){
     inner+=studioReflection(ray,.23)*(.23+.52*fresnel);
     inner+=bright*.075*bell((n.y-.51+.29*n.x*n.x)*6)*bell((n.x+.22)*2);
     inner+=tint*.38*bell((dist-.946)*46)*h;
+    // Curved reflection of a frosted window and spectral separation at the rim.
+    float2 panel=rot(ray.xy,-.39)+float2(.44,-.52);
+    float pane=boxDist(panel,float2(.28,.158));
+    float bar=bell(panel.x*38.)+.71*bell((panel.y+.038)*54.);
+    inner+=bright*(.33*cut(pane,.055)*(1.-.81*saturate(bar))+.12*bell(pane*6.));
+    float3 band=(r/radius-float3(.928,.942,.955))*56.;
+    inner+=exp2(-band*band)*(.036+.31*h*h)*(.36+.81*hot);
+    inner+=tint*.136*bell((ray.y+.56)*21.)*saturate(.6+ray.x);
     c=lerp(c,inner,inside);
     c+=tint*key*(.26*bell(d*9.)+.36*bell(d*26.)+.69*bell(d*83.));
     float seam=bell(d/(PX+.00085))+.28*bell((d+.0033)*419.);
@@ -66,6 +74,8 @@ float3 art(float2 p,float2 uv){
     float mirror=length(float2(q.x,-y-center.y-.307)) - radius;
     reflected+=bright*.31*bell(mirror/(.006+abs(y)*.33))*floorMask*(.52+.56*floorNoise);
     reflected+=tint*.21*bell((abs(q.x)-.123)*14)*floorMask*bell(y*8.);
+    float caustic=bell((length(q*float2(5.,21.))-.81)*5.);
+    reflected+=glow*caustic*.28*(.43+.75*floorNoise)*floorMask;
     c+=reflected;
     float glint=bell((ico.z-.58)*42.)*(.37+.36*dot(ico.xy,beacon));
     c+=tint*(glint*.48+.068*ico.w);

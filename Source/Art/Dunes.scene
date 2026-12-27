@@ -1,4 +1,4 @@
-// Flat, layered landscape. Hot air balloons rise past the setting sun.
+// Hot air balloons above wind-carved, backlit dunes.
 float3 balloon(float2 q,float size,float id,float3 sky) {
     float2 s=q/size;
     float px=PX/size;
@@ -64,10 +64,17 @@ float3 art(float2 p,float2 uv) {
         dune+=lit*(.049*sin(ripplePhase)+.019*sin(ripplePhase*2.)+.118*(grains-.5))*z;
         dune+=lit*.44*bell((dh-.008)*46.)*saturate(.51+.57*slope);
         dune=lerp(dune,sky*.93,.22*(1-z));
-        dune+=.093*bell(dh*68.);
+        float lee=smoothstep(-.89,.83,slope+.11*sin(x*26+s+dh*41)+.28*crest+dh*6.);
+        float slip=smoothstep(.006,.078,dh+(.5-lee)*.036);
+        dune*=1.-slip*(.26+.17*z)*(1-lee);
+        float wind=fbm(float2(x*19.-T*.48,dh*118.+s*7.));
+        dune+=lit*(wind-.48)*.26*z;
+        dune+=lit*.17*bell(dh*108.)*(.54+wind);
+        dune+=lit*smoothstep(.9,.99,grains)*.27*z*lee;
         dune+=.016*bell((frac((dh+.024*sin(x*16+s))*86)-.5)*3.)*z;
         col=lerp(col,dune,cut(-dh,PX));
-        col+=float3(1,.57,.17)*bell((dh+.006)*71.)*.105;
+        float spindrift=smoothstep(.34,.7,wind)*bell((dh+.012)*62.);
+        col+=float3(1,.53,.18)*(.051*bell((dh+.006)*71.)+.18*spindrift);
     }
     col+=float3(1,.51,.22)*.16*bell((q.x-.184*A)*3.)*bell(q.y*4.);
     float dust=starGrid(p-.029*dunesIcons.xy-float2(T*.073,.017*sin(p.x*11.+T)),53,.12,.064,1.128);

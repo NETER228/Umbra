@@ -172,6 +172,24 @@ float3 art(float2 p,float2 uv) {
         inside+=.67*bell(length(cap+float2(.33,.51))*5.2)+.36*bell((droplet-.82)*13)*saturate(cap.y);
         col=lerp(col,inside,cut(droplet-1,PX*14/radius)*.9*(1-falloff));
     }
+    // Larger drops gather into rivulets with slowly fading trails.
+    float2 glass=p*float2(12.,3.7);
+    float column=floor(glass.x);
+    float clock=T*(.13+.14*hash(column+12.))+hash(column)*13.;
+    glass.y+=clock-.092*sin(clock*TWO_PI);
+    float4 seed=rnd4(floor(glass)+63.);
+    float2 beadXY=frac(glass)-float2(.23+.54*seed.x,.159);
+    beadXY.x+=.048*sin(13.*beadXY.y+column)+.017*sin(37.*beadXY.y);
+    float2 lens=beadXY*float2(10.,23.);
+    float shape=length(lens);
+    float trail=bell(beadXY.x*39.)*smoothstep(0.,.04,beadXY.y)*saturate(1.-beadXY.y*1.24);
+    float wet=step(.57,seed.y)*(1.-cover);
+    float mist=smoothstep(.35,.76,fbm(p*float2(7.,10.)+float2(0.,.019*T)));
+    float condensation=smoothstep(.16,.59,length(p*float2(.75,1.)))*mist;
+    col=lerp(col,luminous,.32*condensation*(1.-cover)*(1.-trail));
+    float3 drip=backgroundTex.SampleLevel(borderSamp,lookup+clamp(lens,-1.,1.)*.048,2.1).rgb;
+    drip+=.61*bell(length(lens+float2(.23,.48))*4.7)+.21*bell((shape-.87)*9.);
+    col=lerp(col,drip,wet*(.73*cut(shape-1.,PX*127.)+.23*trail));
     col=choose(col,col.bgr*float3(.89,1.4,1.12),float3(col.r*1.19,col.g*.91+col.r*.29,col.b*.44));
     return col*(1.-dot2(uv-.5)*.51)*(1.-ic.w*.51);
 }

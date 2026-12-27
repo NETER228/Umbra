@@ -78,7 +78,10 @@ void fish(inout float3 col,float2 p,float4 pose,float4 detail) {
     float u=saturate(ux/.78);
     float width=.143*sqrt(max(0,1-sq(2*u-1)))*lerp(1.09,.24,u*u*(3-2*u))+.013*smoothstep(.58,.88,u);
     float body=max(y-width,max(q.x-.39,-.391-q.x));
-    float shadow=ellipse(q-float2(-.027,-.058),float2(.376,.114));
+    // Cast every shadow in the same world direction, even as the fish turns.
+    float2 drift=float2(.012,-.018)/detail.x;
+    float2 shade=q-float2(dot(drift,fw),dot(drift,float2(-fw.y,fw.x)));
+    float shadow=ellipse(shade,float2(.371,.104));
     col*=1-.41*smoothstep(.11,-.045,shadow);
     float2 tail=float2(q.x+.367,y);
     tail.y-=max(-tail.x,0)*.39;
@@ -126,6 +129,12 @@ void fish(inout float3 col,float2 p,float4 pose,float4 detail) {
     scale*=.73+.26*saturate(.61+dot(bodyN,float3(.23,.41,.81)));
     scale+=coat*(.19+.23*edge)+float3(.42,.69,.74)*.11*rim;
     scale+=float3(.92,.84,.67)*.31*pow(saturate(s+.23),6)*edge*step(q.x,.18);
+    float2 rows=float2(27.*q.x,31.*q.y);
+    rows.x+=.5*floor(rows.y);
+    float arc=length((frac(rows)-.5)*float2(.72,1.));
+    float specular=bell((arc-.34)*16.)*saturate((.27-q.x)*11.)*smoothstep(.007,.033,-body);
+    scale*=.94+.16*specular;
+    scale+=float3(.28,.42,.49)*specular*saturate(bodyN.y+.18)*.62;
     col=lerp(col,scale,cut(body,px));
     float whisker=segDist(float2(q.x,y),float2(.369,.034),float2(.402,.073));
     col=lerp(col,white,.69*cut(whisker-.003,px));
@@ -152,6 +161,12 @@ float3 art(float2 p,float2 uv) {
     col+=float3(.76,.97,1)*(.048*pattern+.17*poolLight(reeds*1.22+.1,T*.6)*saturate(flow.y+.19));
     float sheen=bell((noise(p*float2(11,62)+flow+T*.106)-.45)*34)*bell((p.x+.35)*4);
     col+=float3(.39,.75,.85)*sheen*.137;
+    // Soft reflected canopy breaks up the sun patches near the edges.
+    float2 mirror=q+.055*flow+.019*wave;
+    float canopy=fine(mirror*5.2+noise2(mirror*9.)*.58);
+    float trees=smoothstep(.44,.67,canopy)*smoothstep(.17,.5,length(mirror*float2(.61,1.)));
+    col=lerp(col,float3(.019,.12,.143),trees*.49);
+    col+=float3(.43,.64,.72)*bell((canopy-.46)*31)*.096*(1.-trees);
     col=lerp(col,ground.rgb,ground.a);
     col+=float3(.61,.91,.92)*(.17*bell((ic.z-.57-.044*sin(T*2.3))*43.)+.07*bell((ic.z-.42)*42.));
     col+=float3(.93,1,.75)*starGrid(p+flow*.017,22.,.19,.035,3)*(.57+.41*sin(2*T+floor(p.x*22)));

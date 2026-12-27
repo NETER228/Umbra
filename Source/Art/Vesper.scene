@@ -60,6 +60,19 @@ float3 art(float2 p,float2 uv){
         c+=lightSpill*.084*wet;
         c*=1-.33*grout;
     }
+    // Raised leading around the glass and colour projected onto the floor.
+    float3 edgePane=nave(samplePoint+float2(.0013,.0017),.67);
+    float lead=dot(edgePane-glass,float3(.25,.62,.13));
+    if(!floorTile){
+        c*=.81+.28*prismLight;
+        c+=float3(1.,.75,.41)*.37*max(0.,lead);
+        c+=glow*glow*.24*smoothstep(.36,.63,luminance);
+    }else{
+        float2 proj=float2(q.x*.74+.072*sin(T*.15)+.15*floorLine,.219+floorLine*1.07);
+        float3 pattern=nave(proj,2.1);
+        c+=pattern*pattern*(.66-.51*grout)*smoothstep(0.,.09,-floorLine);
+    }
+    c+=glow*(.13+.27*shafts)*stripes;
     float2 dust=p+float2(.006*T,-.009*T)+ic.xy*.026;
     float flecks=starGrid(dust,25.,.36,.043,28.)+starGrid(dust+float2(.012*cos(T*.29),.014*T),10.,.21,.04,58.);
     c+=float3(1.,.597,.179)*flecks*(.54+2.7*shafts);

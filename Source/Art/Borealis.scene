@@ -108,6 +108,13 @@ float3 art(float2 p,float2 uv){
     float4 mt=backgroundTex.SampleLevel(borderSamp,(q-m*.009)/float2(2.2*extras[4].x,-1.2375)+.5,0);
     float stardust=fine(rot(z,.61)*float2(3.2,12)+3.);
     sky+=float3(.21,.16,.34)*smoothstep(.41,.74,stardust)*bell((z.y-.19+.49*z.x)*6.);
+    float2 moon=z-float2(.54,.321);
+    float lunar=length(moon);
+    float3 silver=float3(.69,.86,1);
+    float litMoon=aa(lunar-.042)*(1.-aa(length(moon-float2(-.017,.009))-.041));
+    sky*=1.-.78*aa(lunar-.042);
+    sky+=silver*(litMoon*(.84+.37*noise(moon*173))+.16*bell(lunar*11.)+.049*bell(lunar*4.));
+    sky+=silver*bell(lunar*17)*.13*fine(z*float2(6,54)+T*.02);
     float3 col=lerp(sky,mt.rgb,mt.a);
     float fog=fbm(z*float2(5,57)+T*.021);
     col=lerp(col,float3(.22,.39,.45),.33*bell((z.y+.141)*24)*fog);
@@ -116,6 +123,8 @@ float3 art(float2 p,float2 uv){
         col+=float3(.4,.72,.83)*waves*.79;
         float rip=noise(p*float2(19,337)+float2(T*.14,T*.58));
         col+=.14*float3(.46,.96,1)*smoothstep(.76,.97,rip)*bell((p.y+.28)*7);
+        float shine=bell((p.x-.54+waves*.42)/(water-p.y+.085)*4.3);
+        col+=silver*shine*(.066+.51*smoothstep(.64,.9,rip))*exp2((p.y-water)*3.);
         col+=float3(.68,.27,.12)*rip*bell((p.x-.35)*15)*exp2((p.y-water)*9);
     }
     float bank=-.74+.395*smoothstep(.33,1.,abs(p.x+.052))+.017*noise(float2(9*p.x,1));

@@ -88,7 +88,18 @@ float3 animal(float3 water,float2 pointIn,float2 center,float size,float tilt,fl
         tissue*=.64+.44*saturate(dot(normal,sun));
         tissue+=silk*(.48*highlight+.33*organ*z+.22*bell((filaments-.88)*9)*z);
         tissue+=blue*.34*bell((trim-.081)*12)*sin(2.1*t+seed)*open;
-        c=lerp(c,c*(.36+.31*z)+tissue,edge);
+        // Translucent mesoglea between the outer bell and the suspended organs.
+        float2 wall=float2(angle*3.,n.y*6.)+float2(.21*beat,.071*T);
+        float marbling=fbm(wall+noise2(wall*1.6));
+        float lace=poolLight(wall*1.47+.71*marbling,T*.18);
+        float scatter=pow(saturate(1.-z),2.)+.54*top;
+        float3 transmitted=lerp(blue,silk,saturate(.38+normal.y*.52));
+        float3 absorb=exp2(-float3(1.7,.63,.36)*(.39+.72*z)*marbling);
+        tissue*=.59+.69*marbling;
+        tissue+=transmitted*(.37*scatter+.43*lace)*saturate(.24+normal.y);
+        tissue+=light*(.42+.26*beat)*organ*z;
+        tissue+=blue*.28*bell((trim-.24+.08*sin(angle*8.+t))*17.)*open;
+        c=lerp(c,c*absorb*(.34+.39*z)+tissue,edge);
         c+=open*ring*silk*(.43+.58*beads);
         c+=blue*.18*bell((radial-1.)*8.6)*saturate(1.+trim*3.);
     }
@@ -109,7 +120,15 @@ float3 art(float2 p,float2 uv){
     float shaft=noise(float2(lightRay*47+.7*sin(T*.1+p.y*.8),T*.09));
     c+=shineColor*haze*pow(shaft,3)*.21*smoothstep(-.4,.51,p.y);
     c+=shineColor*.11*starGrid(p+float2(.006*T,-.034*T),6,.57,.204,17);
-    c*=.64+.41*smoothstep(-.42,.3,p.y);
+    // Refracted sunlight fans out from the moving surface.
+    float2 surface=float2(lightRay*12.+.11*sin(.34*T+p.y),.071*T);
+    float caustics=poolLight(surface*1.3,T*.23);
+    float beam=fbm(surface*float2(5.,1.4)+.47*noise2(surface*.81));
+    float depth=exp2(3.21*(p.y-.5));
+    float scatter=bell((p.x+.31-.19*p.y)*2.1)*depth;
+    c+=shineColor*scatter*(.09+.63*beam*beam+.27*caustics);
+    c+=sea*.24*fine(p*float2(4.,7.)+.039*T)*depth;
+    c*=.53+.47*smoothstep(-.42,.3,p.y);
     float2 q=p+m*.023-.009*ic.xy;
     c=animal(c,q,float2(-.673,.251),.069,.21,.03,.19);
     c=animal(c,q,float2(.67,-.115),.09,-.36,.81,.21);
@@ -120,6 +139,17 @@ float3 art(float2 p,float2 uv){
     c=animal(c,p+.082*m,float2(.033,.131),.198,.174,.47,1.16);
     c+=shineColor*.7*starGrid(p+.039*ic.xy-float2(.013*sin(T*.11),T*.019),13.,.34,.035,3)*(.57+.36*sin(T*.7+12.*p.y));
     c+=shineColor*.21*starGrid(p+.062*ic.xy-float2(-.016*sin(T*.36),T*.028),6.2,.19,.083,47.);
+    // Bubbles rise in currents. A dark lower meniscus frames the refracted water.
+    [unroll]for(int k=0;k<2;k++){
+        float2 stream=(p-float2(.016*sin(11.*p.y+T*.6+k),T*(.047+.017*k)))*(6.6+k*4.9);
+        float4 seed=rnd4(floor(stream)+67.*k);
+        float2 b=frac(stream)-.5-(seed.xy-.5)*.81;
+        float size=.016+.059*seed.w;
+        float ring=length(b)/size;
+        float fade=step(.73,seed.z)*(.32+.62*haze);
+        c*=1.-.36*fade*bell((ring-.78)*3.);
+        c+=shineColor*fade*(.46*bell((ring-1.)*7.)+.91*bell(length(b/size-float2(-.32,.57))*4.2));
+    }
     float mouse=hand.z*bell(length(p-hand.xy)*4.7);
     [unroll]for(int j=0;j<8;j++){
         float4 w=wakes[j];

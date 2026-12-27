@@ -71,18 +71,30 @@ float3 art(float2 p,float2 uv) {
         rock=lerp(rock,gold,vortex*.54);
         rock*=1.-.47*bell((lat+.19)*65)*saturate(-q.x+.2);
         rock=lerp(rock,gold,.42*bell((y+.281)*15.)+.55*bell((y-.41)*21.));
+        // Sunlight picks out the leading edges of cloud banks.
+        float2 bandCoord=float2(flow.x*9.,lat*36.)+turbulence*2.+winds*.6;
+        float vapor=fbm(bandCoord);
+        float lee=fbm(bandCoord+float2(-.087,.19));
+        float ridges=clamp((vapor-lee)*3.,-.36,.52);
+        rock*=.91+.18*noise(bandCoord*6.)+.54*ridges;
+        rock=lerp(rock,gleam,smoothstep(.55,.78,vapor)*.29);
         float3 globe=rock*(.057+pow(abs(impact),.67)*1.12*(1.-shadow*.82));
         globe+=air*(.041+.68*lit)*pow(abs(1.-z),2.1);
         globe+=.69*lit*gleam*pow(abs(1.-z),7.4);
         float terminator=bell(dot(surf,sun)*12.);
         globe+=air*.067*terminator*(.42+.86*winds);
         globe+=air*.14*pow(saturate(1-z),5.)*(.38+.96*lit);
+        globe+=air*.27*pow(saturate(1.-z),11.)*(.31+lit);
+        globe+=gleam*.13*smoothstep(.58,.8,vapor)*terminator;
         globe+=float3(.004,.006,.02);
         col=lerp(col,globe,cut(r-1.,PX/size));
     }
     if(rr<2.17 && rr>1.12 && (r>1||ringZ>z)){
         float occlusion=dot(sun,disk)<0.?smoothstep(.95,1.08,length(cross(sun,disk))):1.;
         float3 dust=lerp(gold,gleam,.4+.28*sin(rr*27));
+        float ice=noise(float2(rr*316.,44.));
+        dust*=.78+.42*ice+.15*bell((rr-1.71)*112.);
+        dust+=air*.24*bell((rr-2.03)*161)*occlusion;
         col=lerp(col,dust*(.13+.97*occlusion)*(.76+.31*noise(float2(rr*156,3))),ring(rr));
     }
     float2 flare=q-sun.xy*1.02;

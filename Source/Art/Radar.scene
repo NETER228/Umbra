@@ -87,6 +87,18 @@ float3 art(float2 p,float2 uv){
     col+=float3(.56,.85,.85)*bell((r-.448)*521.)*saturate(.27+x.y-x.x);
     col+=mask*float3(.33,.51,.49)*bell((x.y-.22-.31*x.x+.74*x.x*x.x)*13.)*.14;
     col+=tone*.085*mask*bell((delta-.019)*22.)*terrain.a;
+    // Brushed steel bezel with recessed screw heads, lit from above left.
+    float2 dir=x/max(.001,r);
+    float oblique=dot(dir,float2(-.54,.84));
+    float brushed=noise(float2(r*915.,bearing*17.));
+    float3 steel=float3(.59,.72,.74);
+    col+=steel*lip*(.05+.24*pow(abs(oblique),6.))*(.58+.57*brushed);
+    col*=1.-.59*bell((r-.407)*268.);
+    float2 screw=float2((frac(bearing*8.+.5)-.5)*.336,r-.429);
+    float stud=aa(length(screw)-.006);
+    col=lerp(col,steel*(.23+.18*clamp(screw.y*170.,-1.,1.)),stud);
+    col*=1.-.81*stud*bell((screw.x+.64*screw.y)*1120.);
+    col+=steel*mask*.081*bell((x.y-.26+.51*x.x+.66*x.x*x.x)*24.);
     float travel=frac(T*.317);
     col+=lime*.153*bell((r-travel*.39)*679.)*(1.-travel);
     col+=lime*.47*mark(r-.013,.0011)+lime*bell(r*233);

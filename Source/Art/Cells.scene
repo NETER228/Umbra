@@ -53,6 +53,14 @@ float3 art(float2 p,float2 uv) {
     face+=.086*float3(.61,.81,1)*bell((p.x-.42*p.y+.31)*3.)*(1-pressure);
     float3 coat=lerp(rim,.15*rim+light*.061,pressure)+.39*reflection;
     coat+=light*pressure*.61*bell((cap-.013-shape)*77);
+    float2 grainDir=rot(u,.18*(tint-.5));
+    float brushed=noise(float2(grainDir.x*2.7,grainDir.y*48.)+11.*tint);
+    float arc=bell((u.y+.48*u.x-.18)*6.);
+    float sweep=bell((p.x+.41*p.y+.29+.092*sin(T*.24))*4.1);
+    face*=.8+.37*brushed;
+    face+=float3(.57,.74,.98)*(.066+.139*arc)*sweep*(.35+.76*brushed);
+    coat+=float3(.76,.87,1.)*pow(saturate(edgeLight),9.)*(.25+.52*sweep);
+    coat*=.68+.26*brushed+.18*(1.-pressure);
     face=lerp(face,coat,smoothstep(cap-.057,cap-.016,shape));
     face+=light*(.068*energy+.24*energy*energy);
     face+=light*bell((shape-cap+.014)*42.)*.52*energy;

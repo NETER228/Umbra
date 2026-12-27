@@ -19,6 +19,16 @@ float3 compose(float2 p,float2 uv){
     c+=env*(.48+.38*fresnel);
     c+=tint*.34*pow(1-n.z,3);
     c+=float3(.94,.58,.29)*.29*bell((f-.83)*9.1);
+    // Long softboxes and a dark studio horizon in reflection space.
+    float2 panel=rot(v.xy,.36);
+    float softbox=boxDist(panel-float2(-.29,.34),float2(.42,.083));
+    float angle=fwidth(softbox);
+    float highlight=cut(softbox,.033+angle);
+    float seam=bell((panel.x+.11)*63.);
+    c*=.81+.19*smoothstep(-.07,.037,v.y+.13*v.x);
+    c+=lerp(tint,1.,.53)*(.89*highlight*(1.-.63*seam)+.16*bell(softbox*9.));
+    c+=tint*.51*bell((v.x+.41*v.z-.57)/(.023+fwidth(v.x)))*smoothstep(-.67,.08,v.y);
+    c+=float3(.91,.57,.32)*.22*bell((v.y+.34+.24*v.x)*19.);
     c*=.74+.26*smoothstep(-1.6,1.3,h);
     c=1.-exp2(-max(0.,c)*1.89);
     return c*(1-.64*dot2(uv-.5));

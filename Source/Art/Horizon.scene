@@ -66,6 +66,12 @@ float4 disc(float u,float phi,float2 dir,float ce,float se,float aaWidth,float t
     float filament=(.21+1.02*rings+.17*b.x+.14*strand+.065*fineRings)*(.69+.58*flow);
     filament*=.49+1.06*plasma;
     filament+=.47*bell((plasma-.69)*12)*strand;
+    // Advect incandescent clumps in the same rotating frame as the disc.
+    float2 eddyCoord=float2(rad*81.+track.z*1.9,track.w*17.+4.*flow);
+    float eddies=fbm(eddyCoord+noise2(eddyCoord*.62)*2.1);
+    float sparks=pow(saturate((eddies-.39)*2.74),3.);
+    filament*=.53+.91*eddies;
+    filament+=.72*sparks*plasma;
     filament=lerp(filament,.82,.53*smoothstep(.15,.43,aaWidth));
     float hot=exp2(-max(0.,rad)*3.1);
     float envelope=smoothstep(5.03,6.26,r)*(1-smoothstep(13,44,r));
@@ -78,6 +84,9 @@ float4 disc(float u,float phi,float2 dir,float ce,float se,float aaWidth,float t
     float3 col=thermal(depth)*opacity;
     col+=thermal(depth*.66)*opacity*innerHeat*(.38+.76*plasma);
     col*=lerp(float3(1,.77,.61),float3(.92,1.04,1.28),saturate(.53+.51*coord.x));
+    float transmittance=exp2(-.88*max(0.,.61-eddies)*smoothstep(.21,.76,rad));
+    col*=lerp(1.,transmittance,saturate(1.-aaWidth));
+    col+=thermal(1.38)*sparks*opacity*hot*.34*innerHeat;
     result=float4(col,opacity);
     }
     return result;

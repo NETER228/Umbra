@@ -26,15 +26,23 @@ float3 art(float2 p,float2 uv){
         float n=cumulus(q);
         float puff=airNoise(q*3.1+1.12);
         n+=.095*(puff-.5);
-        float density=bound+.69*(n-.49);
+        // Larger billows contain smaller curls, strongest on exposed edges.
+        float erosion=airNoise(q*14.1+2.7*noise(q.xy*3));
+        float density=bound+.72*(n-.49)+.047*(erosion-.5);
         if(density<=0)continue;
         float illum=sunlightThrough(q,light,n);
         float rim=exp2(-density*41.);
         float height=saturate(.69+p.y*1.16+.31*(z-.5));
         float shadows=saturate(.6+3.1*(puff-airNoise(q*3.1+1.12+light*.37)));
-        float scatter=.01+.83*illum+.26*rim+.19*shadows;
+        // Attenuate sunlight from the portions of the cloud above this sample.
+        float3 towards=q+light*.61;
+        float cap=.69*(airNoise(towards)-.49)+bound-light.y*.105;
+        float high=.69*(airNoise(q+light*1.63)-.49)+bound-light.y*.28;
+        float direct=exp2(-4.3*max(0.,cap)-2.5*max(0.,high));
+        float scatter=.038+.91*illum*(.4+.74*direct)+.19*rim+.18*shadows;
+        scatter+=.27*direct*(erosion-.5);
         float3 cloud=cold*(.37+.53*height)+warm*scatter*(.14+.93*height*height+.49*glare);
-        cloud+=warm*rim*(.48+.65*glare);
+        cloud+=warm*rim*(.25+.65*glare)*(.55+direct);
         float opacity=1-exp2(-density*9.1);
         c+=trans*opacity*cloud;
         trans*=1-opacity;

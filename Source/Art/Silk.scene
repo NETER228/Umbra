@@ -40,6 +40,15 @@ float3 ribbon(float2 p,float off,float t,float layer, inout float3 backdrop) {
     float surface=cut(edge,aaWidth);
     float3 glow=fringe*exp2(-abs(abs(h)-height)*53.)*(.07+.15*shine);
     glow+=lerp(fringe,1,.39)*bell((abs(h)-height)/(PX*.93+.0004))*.65*shine;
+    // Threads follow the curved ribbon. Fade the weave as it folds edge-on.
+    float weft=sin(s*303.+x*9.-t*.71);
+    float warp=noise(float2(x*11.+off,s*134.));
+    float threads=smoothstep(.011,.108,height)*saturate(1.-aspect*aspect);
+    float3 satin=lerp(fringe,float3(.93,.88,1.),.47);
+    float stripe=bell((gradient-.95)*27.)+.58*bell((gradient+.46)*19.);
+    sheet*=.87+threads*(.26*warp+.087*weft);
+    sheet+=satin*(.17+.29*shine)*stripe*(.4+.68*warp);
+    backdrop*=1.-.28*bell((edge-.11)*5.)*shine;
     float3 behind=backdrop;
     backdrop=lerp(behind,behind*(.32-.19*glint)+sheet,surface)+glow;
     return backdrop;

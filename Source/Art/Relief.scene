@@ -44,6 +44,18 @@ float3 art(float2 p,float2 uv) {
     col+=high*.11*pow(incidence,12.)*stone;
     col*=.81+.29*stone;
     col+=low*.24*bell((height+.34)*29.);
+    // Several samples towards the light approximate cast shadows in valleys.
+    float horizon=0.;
+    [unroll]for(int stepIndex=1;stepIndex<=5;stepIndex++){
+        float reach=.004*stepIndex*stepIndex;
+        float upstream=elevation(q+sun.xy*reach,t);
+        horizon=max(horizon,(upstream-h)/reach);
+    }
+    float shadow=smoothstep(.81,5.6,horizon);
+    float erosion=fbm(q*42.+stone*2.);
+    col*=1.08-.54*shadow+.67*(erosion-.5);
+    col+=high*.27*snow*smoothstep(.36,.76,erosion)*incidence*(1.-shadow);
+    col+=low*.125*bell((height+.34)*14.)*erosion;
     col+=tone*(.34+.42*pulse+.19*light)*(.49*contour+.54*mainLine);
     col+=high*(.39*mainLine+.083*contour)*pulse;
     col+=high*bell((f.z-.543)*42.)*.52;

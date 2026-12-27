@@ -32,6 +32,17 @@ float3 compose(float2 p,float2 uv){
     c+=col*(n+.2)*bell(band*16)*bell(r*2.4)*smoothstep(-.02,.04,q.y);
     c+=blue*(1.4*bell(q.y*410)+.82*n*bell(q.y*68)+.17*bell(q.y*21))*bell(q.x*1.85);
     c+=blue*.46*bell((q.y+.007)*94)*bell(q.x*2.8)*turbulence;
+    // Tilted plasma jets thin and break into turbulent knots as they expand.
+    float axial=abs(q.y);
+    float side=q.x+.053*q.y+.007*sin(q.y*32.+T*.53);
+    float spread=.004+.061*max(0.,axial-.15);
+    float jet=bell(side/spread)*smoothstep(.156,.209,axial)*exp2(-7.*max(0.,axial-.17));
+    float clumps=fbm(float2(side*89.,axial*37.-T*.83));
+    c+=lerp(col,1.,.32)*jet*(.057+1.23*clumps*clumps);
+    c+=col*.12*bell(side/(spread*3.1))*bell((axial-.24)*9.)*smoothstep(.14,.19,axial);
+    float inner=bell((r-.156)*317.);
+    c+=lerp(col,1.,.46)*inner*(.34+.76*n)*Doppler;
+    c+=col*.41*bell((band-.042)*109.)*scatter*smoothstep(.0,.11,q.y);
     return 1.-exp2(-(c+influence*blue*.07)*1.78);
 }
 

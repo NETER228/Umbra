@@ -68,6 +68,15 @@ float3 art(float2 p,float2 uv){
     c+=float3(.6,.81,1)*glass*.092;
     c+=phosphor*bell((q.y-.41+.18*q.x*q.x)*16)*.048;
     c+=phosphor*.15*stream(q+par*.044+float2(.003,.003),32.,85.3,.87,clock,phosphor);
+    // Phosphor persistence and reflected light on curved cover glass.
+    float3 ghost=stream(q+par*.044+float2(.0,.0036),32.,85.3,.57,clock-.033,phosphor);
+    c+=.24*ghost;
+    float2 pane=rot(n,-.39);
+    float bow=pane.y+.44*pane.x*pane.x;
+    float gleam=bell((bow+.28)*7.3)*bell((pane.x+.08)*2.8);
+    float ribs=bell((frac(pane.x*5.7)-.5)*12.);
+    c+=float3(.54,.71,.86)*gleam*(.12-.07*ribs);
+    c+=phosphor*.048*noise(float2(floor(uv.y*frame.y),floor(T*9.)));
     c*=1.-.92*dot2(n);
     c+=.063*phosphor*bell((frac(uv.y*.6-T*.242)-.49)*13.);
     c+=phosphor*(.084*icon.z+.2*bell((icon.z-.44)*32.));

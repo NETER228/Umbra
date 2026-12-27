@@ -14,12 +14,19 @@ float3 art(float2 p,float2 uv){
         float occlusion=0;
         float phaseQ=hash2(floor(uv*frame.xy))*6.28;
         [unroll]for(int i=0;i<12;i++){
-            float r=.005+.065*frac(i*.292);
+            float r=.004+.076*frac(i*.292);
             float2 d=unitv(i*2.4+phaseQ);
             float z=backgroundTex.SampleLevel(borderSamp,sampleUv+d*r*float2(1./A,1),0).a;
             occlusion+=smoothstep(.007,.062,here.a-z)*(1.-smoothstep(.69,.79,here.a));
         }
-        c=here.rgb*(1.-occlusion*.048);
+        c=here.rgb*(1.-occlusion*.056);
+        float cast=0.;
+        [unroll]for(int j=1;j<=6;j++){
+            float2 shadowUV=sampleUv+float2(-.011/A,-.012)*j;
+            float depth=backgroundTex.SampleLevel(borderSamp,shadowUV,0).a;
+            cast+=smoothstep(.006,.055,here.a-depth-.007*j)*(1.-.104*j);
+        }
+        c*=exp2(-cast*float3(.174,.132,.068));
         float contact=backgroundTex.SampleLevel(borderSamp,sampleUv+float2(.004,-.007),0).a;
         c*=1.-.17*smoothstep(.017,.13,here.a-contact);
         float fibers=noise(float2(p.x*421,p.y*735));

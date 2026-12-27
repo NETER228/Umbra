@@ -29,6 +29,13 @@ float3 compose(float2 p,float2 uv){
     float shafts=fbm(float2((p.x+.41)/(1.1-p.y)*26+T*.035,.4));
     sky+=tint*shafts*.11*glow;
     sky=lerp(sky,tint*.55+.08,.45*smoothstep(.1,-.16,p.y));
+    // Shafts of rain below the cloud base, with wind shear near the horizon.
+    float fallX=p.x+p.y*.32+.08*p.y*p.y-.027*T;
+    float rainBand=fbm(float2(fallX*5.,p.y*1.7+.065*T));
+    float streaks=noise(float2(fallX*137,p.y*5.+T*.64));
+    float curtain=smoothstep(.41,.72,rainBand)*bell((p.y+.062)*6.);
+    sky=lerp(sky,tint*.45+.037,curtain*(.35+.19*streaks));
+    sky+=tint*glow*shafts*shafts*.36*(1-curtain);
     float y=p.y+.17;
     float pulse=hand.z*(.025+.975*hand.w)*(.72+.28*sin(T*7));
     float bolt=abs(p.x-hand.x+.1*(noise(float2(y*14,floor(T*7)))-.5)+.047*(fbm(float2(y*95,T*4))-.5));
@@ -49,6 +56,22 @@ float3 compose(float2 p,float2 uv){
     meadow*=.78+.22*stems+.076*gust+.16*noise(land*14);
     meadow+=float3(.56,.51,.24)*smoothstep(.59,.9,stems)*(.086+.15*glow);
     meadow=lerp(meadow,tint*.81,.38*bell(z*17));
+    if(z>0){
+        float patch=fbm(float2(p.x*7.-T*.22,z*31.));
+        meadow*=.71+.56*patch;
+        // A gust bends the blade tips while roots stay fixed.
+        [unroll]for(int k=0;k<4;k++){
+            float2 bed=float2(p.x*(181.-19.*k)+k*13.,z*(45.-6*k)+k*.29+.43*sin(p.x*13.+k*3.));
+            float2 cell=floor(bed);
+            float2 seed=hash22(cell);
+            float tip=(1.-frac(bed.y))/(.47+.53*seed.x);
+            float bend=sin(p.x*17.+z*25.-T*1.72+k);
+            float dx=frac(bed.x)-.27-.42*seed.y-tip*tip*(.08+.17*bend);
+            float blade=cut(abs(dx)-.115*saturate(1.-tip),PX*(181.-19.*k));
+            float3 straw=meadow*(.62+seed.y*.41)+float3(.58,.52,.24)*tip*max(0.,patch-.26);
+            meadow=lerp(meadow,straw,blade*saturate((1-tip)*6.)*saturate(tip*11.)*smoothstep(.015,.23,z));
+        }
+    }
     return lerp(sky,meadow,aa(-z))*(1-.59*dot2(uv-.5));
 }
 

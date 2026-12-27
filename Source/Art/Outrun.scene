@@ -90,6 +90,13 @@ float3 art(float2 p,float2 uv){
         pavement+=base*reflection*(.11+.77*smoothstep(.42,.78,wet));
         pavement+=neon*exp2(-abs(abs(x)-1.56)*5)*(.21+.37*wet);
         pavement+=pink*(.042*asphalt+.091*rut*wet)+.039*noise(tarmac*7);
+        float2 runoff=tarmac*float2(.77,.15);
+        float puddle=smoothstep(.43,.66,fbm(runoff+noise2(runoff*2.7)*.8));
+        float gloss=bell((abs(x)-1.48+.11*(asphalt-.5))*6.2);
+        float3 reflected=lerp(neon,pink,step(0.,road))*gloss;
+        reflected+=sunTop*bell((x+.41*(asphalt-.5))*2.2)*.73;
+        pavement=lerp(pavement,pavement*.67+reflected*(.29+.48*wet),puddle*.68);
+        pavement+=reflected*.34*smoothstep(.71,.91,asphalt);
         float gap=lane-rw;
         float shoulder=abs(gap+.062*depth);
         float stripes=step(.49,frac(.177*z+drive*1.1));

@@ -18,6 +18,12 @@ float3 compose(float2 p,float2 uv){
         c*=.69+.38*max(0.,n.y)+.11*noise(float2(x*14,y*237));
         c+=studioReflection(ray,.57)*(.43+.31*pearl);
         c+=pearl*(stripe*.31+.21*pow(saturate(f),4.))*saturate(1.02-f*.3);
+        float grain=fbm(float2(x*19.,f*39.)+i*7.);
+        float veins=sin(f*156.+5.6*grain+3.*x);
+        float3 nacre=.52+.47*cos(float3(0.,2.094,4.189)+grain*6.+n.z*8.7+.3*veins);
+        c*=.81+.21*grain+.047*veins;
+        c+=nacre*(.081+.22*pow(1.-saturate(n.z),2.));
+        c+=.39*bell((ray.y-.59+.23*ray.x)*14.)*bell((q.x-.73)*3.);
         float alpha=cut(f-1,6*PX);
         col*=1.-.42*bell((f-1.)*12.);
         col=lerp(col,c*(.66+.36*q.x)+col*.15,alpha);
